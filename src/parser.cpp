@@ -329,7 +329,7 @@ std::shared_ptr<ASTNode> Parser::parseMultiplicativeExpression() {
     return leftNode;
 }
 
-// 解析基本表达式（数字、字符串、标识符、括号表达式）
+// 解析基本表达式（数字、字符串、标识符、括号表达式、布尔字面量）
 std::shared_ptr<ASTNode> Parser::parsePrimaryExpression() {
     if (match(Lexer::TokenType::NUMBER)) {
         auto node = std::make_shared<NumberNode>(std::stod(currentToken.value));
@@ -343,6 +343,13 @@ std::shared_ptr<ASTNode> Parser::parsePrimaryExpression() {
     }
     else if (match(Lexer::TokenType::IDENTIFIER)) {
         auto node = std::make_shared<IdentifierNode>(currentToken.value);
+        getNextToken();
+        return node;
+    }
+    else if (matchKeyword("真") || matchKeyword("假")) {
+        // 布尔字面量：真 -> 1.0, 假 -> 0.0
+        double boolValue = (currentToken.value == "真") ? 1.0 : 0.0;
+        auto node = std::make_shared<NumberNode>(boolValue);
         getNextToken();
         return node;
     }

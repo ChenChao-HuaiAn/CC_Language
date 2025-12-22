@@ -152,6 +152,8 @@ double Interpreter::evaluateNumber(const std::shared_ptr<ASTNode>& node) {
         auto varName = identifierNode->name;
         if (numberVariables.find(varName) != numberVariables.end()) {
             return numberVariables[varName];
+        } else if (boolVariables.find(varName) != boolVariables.end()) {
+            return boolVariables[varName] ? 1.0 : 0.0;
         } else {
             throw std::runtime_error("Undefined variable: " + varName);
         }
