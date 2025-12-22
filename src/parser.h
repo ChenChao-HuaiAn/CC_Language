@@ -70,6 +70,12 @@ private:
     // 解析表达式
     std::shared_ptr<ASTNode> parseExpression();
 
+    // 解析逻辑表达式（与、或、非）
+    std::shared_ptr<ASTNode> parseLogicalExpression();
+
+    // 解析可能带有"非"前缀的比较表达式
+    std::shared_ptr<ASTNode> parseComparisonExpressionWithNot();
+
     // 解析比较表达式
     std::shared_ptr<ASTNode> parseComparisonExpression();
 

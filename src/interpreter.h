@@ -87,13 +87,22 @@ class Interpreter {
 private:
     // 统一的变量存储空间
     std::map<std::string, VariableValue> variables;
+    
+    // 最后一个表达式的结果
+    VariableValue lastResult;
 
 public:
+    // 构造函数
+    Interpreter() : lastResult(VariableValue()) {}
+    
     // 执行AST节点
     void execute(const std::shared_ptr<ASTNode>& node);
     
     // 执行程序
     void executeProgram(const std::shared_ptr<ProgramNode>& program);
+    
+    // 获取最后一个表达式的结果
+    VariableValue getLastResult() const { return lastResult; }
 
 private:
     // 执行语句

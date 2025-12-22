@@ -66,7 +66,8 @@ void Interpreter::executeStatement(const std::shared_ptr<ASTNode>& node) {
         executeProgram(programNode);
     }
     else {
-        throw RuntimeError("未知的AST节点类型");
+        // 处理表达式语句：计算表达式并将结果存储在lastResult中
+        lastResult = evaluate(node);
     }
 }
 
@@ -196,67 +197,149 @@ VariableValue Interpreter::evaluate(const std::shared_ptr<ASTNode>& node) {
         return getVariable(identifierNode->name);
     }
     else if (auto binOpNode = std::dynamic_pointer_cast<BinaryOperationNode>(node)) {
-        VariableValue leftValue = evaluate(binOpNode->left);
-        VariableValue rightValue = evaluate(binOpNode->right);
-        
-        // 算术运算符
-        if (binOpNode->op == "+") {
-            if (leftValue.isNumber() && rightValue.isNumber()) {
-                return VariableValue(leftValue.getNumber() + rightValue.getNumber());
-            } else if (leftValue.isString() || rightValue.isString()) {
-                return VariableValue(leftValue.toString() + rightValue.toString());
+        // 处理逻辑运算符（短路求值）
+        if (binOpNode->op == "与" || binOpNode->op == "或") {
+            // 先计算左操作数
+            VariableValue leftValue = evaluate(binOpNode->left);
+            
+            // 转换为布尔值
+            bool leftBool = false;
+            if (leftValue.isBool()) {
+                leftBool = leftValue.getBool();
+            } else if (leftValue.isNumber()) {
+                leftBool = leftValue.getNumber() != 0;
+            } else if (leftValue.isString()) {
+                leftBool = !leftValue.getString().empty();
+            } else {
+                throw TypeError("逻辑运算符的操作数必须是布尔、数值或字符串类型");
+            }
+            
+            // 短路求值
+            if (binOpNode->op == "与") {
+                // 与运算：如果左操作数为假，直接返回假，不计算右操作数
+                if (!leftBool) {
+                    return VariableValue(false);
+                }
+            } else if (binOpNode->op == "或") {
+                // 或运算：如果左操作数为真，直接返回真，不计算右操作数
+                if (leftBool) {
+                    return VariableValue(true);
+                }
+            }
+            
+            // 需要计算右操作数的情况
+            VariableValue rightValue = evaluate(binOpNode->right);
+            
+            // 转换为布尔值
+            bool rightBool = false;
+            if (rightValue.isBool()) {
+                rightBool = rightValue.getBool();
+            } else if (rightValue.isNumber()) {
+                rightBool = rightValue.getNumber() != 0;
+            } else if (rightValue.isString()) {
+                rightBool = !rightValue.getString().empty();
+            } else {
+                throw TypeError("逻辑运算符的操作数必须是布尔、数值或字符串类型");
+            }
+            
+            // 执行逻辑运算
+            if (binOpNode->op == "与") {
+                return VariableValue(leftBool && rightBool);
+            } else if (binOpNode->op == "或") {
+                return VariableValue(leftBool || rightBool);
             }
         }
-        if (binOpNode->op == "-") {
-            if (leftValue.isNumber() && rightValue.isNumber()) {
-                return VariableValue(leftValue.getNumber() - rightValue.getNumber());
+        // 处理"非"运算符（一元运算符）
+        else if (binOpNode->op == "非") {
+            // "非"运算符的左操作数为nullptr，只计算右操作数
+            if (binOpNode->left != nullptr) {
+                throw RuntimeError("非运算符应该只有一个操作数");
             }
-        }
-        if (binOpNode->op == "*") {
-            if (leftValue.isNumber() && rightValue.isNumber()) {
-                return VariableValue(leftValue.getNumber() * rightValue.getNumber());
+            
+            VariableValue operandValue = evaluate(binOpNode->right);
+            
+            // 转换为布尔值
+            bool operandBool = false;
+            if (operandValue.isBool()) {
+                operandBool = operandValue.getBool();
+            } else if (operandValue.isNumber()) {
+                operandBool = operandValue.getNumber() != 0;
+            } else if (operandValue.isString()) {
+                operandBool = !operandValue.getString().empty();
+            } else {
+                throw TypeError("非运算符的操作数必须是布尔、数值或字符串类型");
             }
+            
+            // 取反
+            return VariableValue(!operandBool);
         }
-        if (binOpNode->op == "/") {
-            if (leftValue.isNumber() && rightValue.isNumber()) {
-                double right = rightValue.getNumber();
-                return VariableValue(right != 0 ? leftValue.getNumber() / right : 0);
+        else {
+            // 处理其他二元运算符（算术和比较运算符）
+            VariableValue leftValue = evaluate(binOpNode->left);
+            VariableValue rightValue = evaluate(binOpNode->right);
+            
+            // 算术运算符
+            if (binOpNode->op == "+") {
+                if (leftValue.isNumber() && rightValue.isNumber()) {
+                    return VariableValue(leftValue.getNumber() + rightValue.getNumber());
+                } else if (leftValue.isString() || rightValue.isString()) {
+                    return VariableValue(leftValue.toString() + rightValue.toString());
+                }
             }
-        }
-        
-        // 比较运算符（返回布尔值）
-        if (binOpNode->op == ">") {
-            if (leftValue.isNumber() && rightValue.isNumber()) {
-                return VariableValue(leftValue.getNumber() > rightValue.getNumber());
+            if (binOpNode->op == "-") {
+                if (leftValue.isNumber() && rightValue.isNumber()) {
+                    return VariableValue(leftValue.getNumber() - rightValue.getNumber());
+                }
             }
-        }
-        if (binOpNode->op == "<") {
-            if (leftValue.isNumber() && rightValue.isNumber()) {
-                return VariableValue(leftValue.getNumber() < rightValue.getNumber());
+            if (binOpNode->op == "*") {
+                if (leftValue.isNumber() && rightValue.isNumber()) {
+                    return VariableValue(leftValue.getNumber() * rightValue.getNumber());
+                }
             }
-        }
-        if (binOpNode->op == ">=") {
-            if (leftValue.isNumber() && rightValue.isNumber()) {
-                return VariableValue(leftValue.getNumber() >= rightValue.getNumber());
+            if (binOpNode->op == "/") {
+                if (leftValue.isNumber() && rightValue.isNumber()) {
+                    double right = rightValue.getNumber();
+                    return VariableValue(right != 0 ? leftValue.getNumber() / right : 0);
+                }
             }
-        }
-        if (binOpNode->op == "<=") {
-            if (leftValue.isNumber() && rightValue.isNumber()) {
-                return VariableValue(leftValue.getNumber() <= rightValue.getNumber());
+            
+            // 比较运算符（返回布尔值）
+            if (binOpNode->op == ">") {
+                if (leftValue.isNumber() && rightValue.isNumber()) {
+                    return VariableValue(leftValue.getNumber() > rightValue.getNumber());
+                }
             }
+            if (binOpNode->op == "<") {
+                if (leftValue.isNumber() && rightValue.isNumber()) {
+                    return VariableValue(leftValue.getNumber() < rightValue.getNumber());
+                }
+            }
+            if (binOpNode->op == ">=") {
+                if (leftValue.isNumber() && rightValue.isNumber()) {
+                    return VariableValue(leftValue.getNumber() >= rightValue.getNumber());
+                }
+            }
+            if (binOpNode->op == "<=") {
+                if (leftValue.isNumber() && rightValue.isNumber()) {
+                    return VariableValue(leftValue.getNumber() <= rightValue.getNumber());
+                }
+            }
+            if (binOpNode->op == "==") {
+                return VariableValue(leftValue.toString() == rightValue.toString());
+            }
+            if (binOpNode->op == "!=") {
+                return VariableValue(leftValue.toString() != rightValue.toString());
+            }
+            
+            throw RuntimeError("未知的运算符: " + binOpNode->op);
         }
-        if (binOpNode->op == "==") {
-            return VariableValue(leftValue.toString() == rightValue.toString());
-        }
-        if (binOpNode->op == "!=") {
-            return VariableValue(leftValue.toString() != rightValue.toString());
-        }
-        
-        throw RuntimeError("未知的运算符: " + binOpNode->op);
     }
     else {
         throw RuntimeError("无法求值的表达式类型");
     }
+    
+    // 永远不会执行到这里，但为了消除编译器警告
+    return VariableValue(0.0);
 }
 
 // 将表达式求值为数值（兼容性）

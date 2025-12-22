@@ -93,8 +93,11 @@ std::shared_ptr<ASTNode> Parser::parseStatement() {
     else if (match(Lexer::TokenType::IDENTIFIER)) {
         return parseAssignmentStatement();
     }
+    // 表达式语句（以分号结束的表达式）
     else {
-        throw std::runtime_error("Unknown statement at: " + currentToken.value);
+        auto expr = parseExpression();
+        expectSeparator(";");
+        return expr;
     }
 }
 
@@ -312,6 +315,43 @@ std::shared_ptr<ProgramNode> Parser::parseStatementBlock() {
 
 // 解析表达式
 std::shared_ptr<ASTNode> Parser::parseExpression() {
+    return parseLogicalExpression();
+}
+
+// 解析逻辑表达式（与、或、非）
+std::shared_ptr<ASTNode> Parser::parseLogicalExpression() {
+    // 调试：打印当前令牌
+    // std::cout << "DEBUG parseLogicalExpression: currentToken = " << currentToken.value << ", type = " << (int)currentToken.type << std::endl;
+    
+    // 解析比较表达式作为左操作数（可能带有"非"前缀）
+    auto leftNode = parseComparisonExpressionWithNot();
+    
+    // 处理逻辑运算符（与、或）
+    while (matchKeyword("与") || matchKeyword("或")) {
+        std::string op = currentToken.value;
+        int line = currentToken.line;
+        int column = currentToken.column;
+        getNextToken();
+        auto rightNode = parseComparisonExpressionWithNot();
+        leftNode = std::make_shared<BinaryOperationNode>(op, leftNode, rightNode, line, column);
+    }
+    
+    return leftNode;
+}
+
+// 解析可能带有"非"前缀的比较表达式
+std::shared_ptr<ASTNode> Parser::parseComparisonExpressionWithNot() {
+    // 首先处理"非"运算符（一元运算符）
+    if (matchKeyword("非")) {
+        int line = currentToken.line;
+        int column = currentToken.column;
+        getNextToken(); // 消耗"非"
+        auto operand = parseComparisonExpression(); // 解析比较表达式作为操作数
+        // 创建一个特殊的二元操作节点，左操作数为空，操作符为"非"
+        return std::make_shared<BinaryOperationNode>("非", nullptr, operand, line, column);
+    }
+    
+    // 如果没有"非"，直接解析比较表达式
     return parseComparisonExpression();
 }
 
@@ -369,7 +409,13 @@ std::shared_ptr<ASTNode> Parser::parseMultiplicativeExpression() {
 
 // 解析基本表达式（数字、字符串、标识符、括号表达式、布尔字面量）
 std::shared_ptr<ASTNode> Parser::parsePrimaryExpression() {
-    if (match(Lexer::TokenType::NUMBER)) {
+    // 处理"非"运算符（一元运算符）
+    if (matchKeyword("非")) {
+        // 直接调用parseLogicalExpression来处理"非"运算符
+        // 因为parseLogicalExpression已经能处理"非"运算符
+        return parseLogicalExpression();
+    }
+    else if (match(Lexer::TokenType::NUMBER)) {
         int line = currentToken.line;
         int column = currentToken.column;
         auto node = std::make_shared<NumberNode>(std::stod(currentToken.value), line, column);
