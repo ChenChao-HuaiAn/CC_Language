@@ -1,0 +1,358 @@
+#include "parser.h"
+#include <stdexcept>
+
+// 构造函数
+Parser::Parser(Lexer& lex) : lexer(lex) {
+    getNextToken();
+}
+
+// 获取下一个令牌
+void Parser::getNextToken() {
+    currentToken = lexer.getNextToken();
+}
+
+// 匹配令牌类型
+bool Parser::match(Lexer::TokenType type) {
+    return currentToken.type == type;
+}
+
+// 匹配关键字
+bool Parser::matchKeyword(const std::string& keyword) {
+    return currentToken.type == Lexer::KEYWORD && currentToken.value == keyword;
+}
+
+// 匹配分隔符
+bool Parser::matchSeparator(const std::string& separator) {
+    return currentToken.type == Lexer::SEPARATOR && currentToken.value == separator;
+}
+
+// 匹配运算符
+bool Parser::matchOperator(const std::string& op) {
+    return currentToken.type == Lexer::OPERATOR && currentToken.value == op;
+}
+
+// 期望关键字（如果不是则抛出异常）
+void Parser::expectKeyword(const std::string& keyword) {
+    if (!matchKeyword(keyword)) {
+        throw std::runtime_error("Expected keyword: " + keyword);
+    }
+    getNextToken();
+}
+
+// 期望分隔符
+void Parser::expectSeparator(const std::string& separator) {
+    if (!matchSeparator(separator)) {
+        throw std::runtime_error("Expected separator: " + separator);
+    }
+    getNextToken();
+}
+
+// 期望运算符
+void Parser::expectOperator(const std::string& op) {
+    if (!matchOperator(op)) {
+        throw std::runtime_error("Expected operator: " + op);
+    }
+    getNextToken();
+}
+
+// 解析整个程序
+std::shared_ptr<ProgramNode> Parser::parseProgram() {
+    auto program = std::make_shared<ProgramNode>();
+    
+    // 解析所有语句直到结束
+    while (!match(Lexer::TokenType::END)) {
+        program->statements.push_back(parseStatement());
+    }
+    
+    return program;
+}
+
+// 解析语句
+std::shared_ptr<ASTNode> Parser::parseStatement() {
+    // 打印语句
+    if (matchKeyword("打印") || matchKeyword("输出")) {
+        return parsePrintStatement();
+    }
+    // 变量声明
+    else if (matchKeyword("整数") || matchKeyword("小数") || matchKeyword("字符串") || matchKeyword("布尔")) {
+        return parseVariableDeclaration();
+    }
+    // 条件语句
+    else if (matchKeyword("如果")) {
+        return parseIfStatement();
+    }
+    // while循环
+    else if (matchKeyword("当")) {
+        return parseWhileLoopStatement();
+    }
+    // for循环
+    else if (matchKeyword("循环")) {
+        return parseForLoopStatement();
+    }
+    // 赋值语句
+    else if (match(Lexer::TokenType::IDENTIFIER)) {
+        return parseAssignmentStatement();
+    }
+    else {
+        throw std::runtime_error("Unknown statement at: " + currentToken.value);
+    }
+}
+
+// 解析打印语句
+std::shared_ptr<ASTNode> Parser::parsePrintStatement() {
+    // 检查当前令牌是"打印"还是"输出"
+    if (!matchKeyword("打印") && !matchKeyword("输出")) {
+        throw std::runtime_error("Expected keyword: 打印 or 输出");
+    }
+    getNextToken(); // 消耗关键字
+    
+    std::shared_ptr<ASTNode> expression;
+    
+    // 检查是否有左括号（支持带括号和不带括号的语法）
+    if (matchSeparator("(")) {
+        getNextToken(); // 消耗左括号
+        expression = parseExpression();
+        expectSeparator(")");
+    } else {
+        // 不带括号的语法，直接解析表达式
+        expression = parseExpression();
+    }
+    
+    expectSeparator(";");
+    return std::make_shared<PrintNode>(expression);
+}
+
+// 解析变量声明
+std::shared_ptr<ASTNode> Parser::parseVariableDeclaration() {
+    std::string type = currentToken.value;
+    getNextToken();
+    
+    if (!match(Lexer::TokenType::IDENTIFIER)) {
+        throw std::runtime_error("Expected identifier");
+    }
+    std::string name = currentToken.value;
+    getNextToken();
+    
+    std::shared_ptr<ASTNode> value = nullptr;
+    // 检查是否有初始值
+    if (matchOperator("=")) {
+        getNextToken();
+        value = parseExpression();
+    }
+    
+    expectSeparator(";");
+    return std::make_shared<VariableDeclarationNode>(type, name, value);
+}
+
+// 解析赋值语句
+std::shared_ptr<ASTNode> Parser::parseAssignmentStatement() {
+    std::string name = currentToken.value;
+    getNextToken();
+    
+    expectOperator("=");
+    auto value = parseExpression();
+    expectSeparator(";");
+    
+    return std::make_shared<AssignmentNode>(name, value);
+}
+
+// 解析条件语句
+std::shared_ptr<ASTNode> Parser::parseIfStatement() {
+    expectKeyword("如果");
+    expectSeparator("(");
+    auto condition = parseExpression();
+    expectSeparator(")");
+    
+    expectSeparator("{");
+    auto ifBranch = parseStatementBlock();
+    expectSeparator("}");
+    
+    std::shared_ptr<ASTNode> elseBranch = nullptr;
+    // 检查是否有else分支
+    if (matchKeyword("否则")) {
+        getNextToken();
+        expectSeparator("{");
+        elseBranch = parseStatementBlock();
+        expectSeparator("}");
+    }
+    
+    return std::make_shared<IfNode>(condition, ifBranch, elseBranch);
+}
+
+// 解析while循环语句
+std::shared_ptr<ASTNode> Parser::parseWhileLoopStatement() {
+    expectKeyword("当");
+    expectSeparator("(");
+    auto condition = parseExpression();
+    expectSeparator(")");
+    
+    expectSeparator("{");
+    auto loopBody = parseStatementBlock();
+    expectSeparator("}");
+    
+    return std::make_shared<WhileLoopNode>(condition, loopBody);
+}
+
+// 解析for循环语句
+std::shared_ptr<ASTNode> Parser::parseForLoopStatement() {
+    expectKeyword("循环");
+    expectSeparator("(");
+    
+    // 解析初始化表达式 - 可能是变量声明或赋值
+    std::shared_ptr<ASTNode> initialization = nullptr;
+    if (!matchSeparator(";")) {
+        // 检查是否是变量声明
+        if (matchKeyword("整数") || matchKeyword("小数") || matchKeyword("字符串") || matchKeyword("布尔")) {
+            // 解析变量声明但不期望分号（分号是for循环语法的一部分）
+            std::string type = currentToken.value;
+            getNextToken();
+            
+            if (!match(Lexer::TokenType::IDENTIFIER)) {
+                throw std::runtime_error("Expected identifier in for loop initialization");
+            }
+            std::string name = currentToken.value;
+            getNextToken();
+            
+            std::shared_ptr<ASTNode> value = nullptr;
+            // 检查是否有初始值
+            if (matchOperator("=")) {
+                getNextToken();
+                value = parseExpression();
+            }
+            
+            initialization = std::make_shared<VariableDeclarationNode>(type, name, value);
+        } else {
+            initialization = parseExpression();
+        }
+    }
+    expectSeparator(";");
+    
+    // 解析循环条件
+    std::shared_ptr<ASTNode> condition = nullptr;
+    if (!matchSeparator(";")) {
+        condition = parseExpression();
+    }
+    expectSeparator(";");
+    
+    // 解析递增表达式 - 可能是赋值表达式
+    std::shared_ptr<ASTNode> increment = nullptr;
+    if (!matchSeparator(")")) {
+        // 检查是否是赋值表达式（标识符 = 表达式）
+        if (match(Lexer::TokenType::IDENTIFIER)) {
+            std::string name = currentToken.value;
+            getNextToken();
+            
+            if (matchOperator("=")) {
+                // 这是一个赋值表达式
+                getNextToken();
+                auto value = parseExpression();
+                increment = std::make_shared<AssignmentNode>(name, value);
+            } else {
+                // 不是赋值表达式，回退到普通表达式
+                // 我们需要回退令牌位置，但这里简化处理：重新解析为表达式
+                // 实际上，我们应该将令牌放回，但这里简化处理
+                throw std::runtime_error("Expected assignment operator in for loop increment");
+            }
+        } else {
+            increment = parseExpression();
+        }
+    }
+    expectSeparator(")");
+    
+    expectSeparator("{");
+    auto loopBody = parseStatementBlock();
+    expectSeparator("}");
+    
+    return std::make_shared<ForLoopNode>(initialization, condition, increment, loopBody);
+}
+
+// 解析语句块
+std::shared_ptr<ProgramNode> Parser::parseStatementBlock() {
+    auto block = std::make_shared<ProgramNode>();
+    
+    // 解析所有语句直到遇到}
+    while (!matchSeparator("}")) {
+        block->statements.push_back(parseStatement());
+    }
+    
+    return block;
+}
+
+// 解析表达式
+std::shared_ptr<ASTNode> Parser::parseExpression() {
+    return parseComparisonExpression();
+}
+
+// 解析比较表达式
+std::shared_ptr<ASTNode> Parser::parseComparisonExpression() {
+    auto leftNode = parseAdditiveExpression();
+    
+    // 处理比较运算符
+    while (matchOperator(">") || matchOperator("<") || matchOperator(">=") || 
+           matchOperator("<=") || matchOperator("==") || matchOperator("!=")) {
+        std::string op = currentToken.value;
+        getNextToken();
+        auto rightNode = parseAdditiveExpression();
+        leftNode = std::make_shared<BinaryOperationNode>(op, leftNode, rightNode);
+    }
+    
+    return leftNode;
+}
+
+// 解析加减表达式
+std::shared_ptr<ASTNode> Parser::parseAdditiveExpression() {
+    auto leftNode = parseMultiplicativeExpression();
+    
+    // 处理连续的加减运算
+    while (matchOperator("+") || matchOperator("-")) {
+        std::string op = currentToken.value;
+        getNextToken();
+        auto rightNode = parseMultiplicativeExpression();
+        leftNode = std::make_shared<BinaryOperationNode>(op, leftNode, rightNode);
+    }
+    
+    return leftNode;
+}
+
+// 解析乘除表达式
+std::shared_ptr<ASTNode> Parser::parseMultiplicativeExpression() {
+    auto leftNode = parsePrimaryExpression();
+    
+    // 处理连续的乘除运算
+    while (matchOperator("*") || matchOperator("/")) {
+        std::string op = currentToken.value;
+        getNextToken();
+        auto rightNode = parsePrimaryExpression();
+        leftNode = std::make_shared<BinaryOperationNode>(op, leftNode, rightNode);
+    }
+    
+    return leftNode;
+}
+
+// 解析基本表达式（数字、字符串、标识符、括号表达式）
+std::shared_ptr<ASTNode> Parser::parsePrimaryExpression() {
+    if (match(Lexer::TokenType::NUMBER)) {
+        auto node = std::make_shared<NumberNode>(std::stod(currentToken.value));
+        getNextToken();
+        return node;
+    }
+    else if (match(Lexer::TokenType::STRING)) {
+        auto node = std::make_shared<StringNode>(currentToken.value);
+        getNextToken();
+        return node;
+    }
+    else if (match(Lexer::TokenType::IDENTIFIER)) {
+        auto node = std::make_shared<IdentifierNode>(currentToken.value);
+        getNextToken();
+        return node;
+    }
+    else if (matchSeparator("(")) {
+        getNextToken();
+        auto node = parseExpression();
+        expectSeparator(")");
+        return node;
+    }
+    else {
+        throw std::runtime_error("Expected expression, got: " + currentToken.value);
+    }
+}
