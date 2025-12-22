@@ -105,13 +105,49 @@ char Lexer::peek() {
     return source[position + 1];
 }
 
-// 跳过空白字符
+// 跳过空白字符和注释
 void Lexer::skipWhitespace() {
-    while (currentChar == ' ' || currentChar == '\t' || currentChar == '\n' || currentChar == '\r') {
-        if (currentChar == '\n') {
-            line++;
+    while (true) {
+        // 跳过空白字符
+        while (currentChar == ' ' || currentChar == '\t' || currentChar == '\n' || currentChar == '\r') {
+            if (currentChar == '\n') {
+                line++;
+            }
+            advance();
         }
-        advance();
+        
+        // 检查单行注释
+        if (currentChar == '/' && peek() == '/') {
+            // 跳过直到行尾
+            while (currentChar != '\n' && currentChar != '\0') {
+                advance();
+            }
+            continue; // 继续跳过可能存在的更多空白或注释
+        }
+        
+        // 检查多行注释
+        if (currentChar == '/' && peek() == '*') {
+            // 跳过 /*
+            advance(); // 跳过 /
+            advance(); // 跳过 *
+            
+            // 跳过直到 */
+            while (currentChar != '\0') {
+                if (currentChar == '*' && peek() == '/') {
+                    advance(); // 跳过 *
+                    advance(); // 跳过 /
+                    break;
+                }
+                if (currentChar == '\n') {
+                    line++;
+                }
+                advance();
+            }
+            continue; // 继续跳过可能存在的更多空白或注释
+        }
+        
+        // 如果没有注释，退出循环
+        break;
     }
 }
 
