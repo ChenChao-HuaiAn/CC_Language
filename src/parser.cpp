@@ -104,6 +104,11 @@ std::shared_ptr<ASTNode> Parser::parsePrintStatement() {
     if (!matchKeyword("打印") && !matchKeyword("输出")) {
         throw std::runtime_error("Expected keyword: 打印 or 输出");
     }
+    
+    // 保存关键字的位置
+    int line = currentToken.line;
+    int column = currentToken.column;
+    
     getNextToken(); // 消耗关键字
     
     std::shared_ptr<ASTNode> expression;
@@ -119,11 +124,15 @@ std::shared_ptr<ASTNode> Parser::parsePrintStatement() {
     }
     
     expectSeparator(";");
-    return std::make_shared<PrintNode>(expression);
+    return std::make_shared<PrintNode>(expression, line, column);
 }
 
 // 解析变量声明
 std::shared_ptr<ASTNode> Parser::parseVariableDeclaration() {
+    // 保存类型关键字的位置
+    int line = currentToken.line;
+    int column = currentToken.column;
+    
     std::string type = currentToken.value;
     getNextToken();
     
@@ -141,11 +150,15 @@ std::shared_ptr<ASTNode> Parser::parseVariableDeclaration() {
     }
     
     expectSeparator(";");
-    return std::make_shared<VariableDeclarationNode>(type, name, value);
+    return std::make_shared<VariableDeclarationNode>(type, name, value, line, column);
 }
 
 // 解析赋值语句
 std::shared_ptr<ASTNode> Parser::parseAssignmentStatement() {
+    // 保存标识符的位置
+    int line = currentToken.line;
+    int column = currentToken.column;
+    
     std::string name = currentToken.value;
     getNextToken();
     
@@ -153,11 +166,15 @@ std::shared_ptr<ASTNode> Parser::parseAssignmentStatement() {
     auto value = parseExpression();
     expectSeparator(";");
     
-    return std::make_shared<AssignmentNode>(name, value);
+    return std::make_shared<AssignmentNode>(name, value, line, column);
 }
 
 // 解析条件语句
 std::shared_ptr<ASTNode> Parser::parseIfStatement() {
+    // 保存"如果"关键字的位置
+    int line = currentToken.line;
+    int column = currentToken.column;
+    
     expectKeyword("如果");
     expectSeparator("(");
     auto condition = parseExpression();
@@ -176,11 +193,15 @@ std::shared_ptr<ASTNode> Parser::parseIfStatement() {
         expectSeparator("}");
     }
     
-    return std::make_shared<IfNode>(condition, ifBranch, elseBranch);
+    return std::make_shared<IfNode>(condition, ifBranch, elseBranch, line, column);
 }
 
 // 解析while循环语句
 std::shared_ptr<ASTNode> Parser::parseWhileLoopStatement() {
+    // 保存"当"关键字的位置
+    int line = currentToken.line;
+    int column = currentToken.column;
+    
     expectKeyword("当");
     expectSeparator("(");
     auto condition = parseExpression();
@@ -190,11 +211,15 @@ std::shared_ptr<ASTNode> Parser::parseWhileLoopStatement() {
     auto loopBody = parseStatementBlock();
     expectSeparator("}");
     
-    return std::make_shared<WhileLoopNode>(condition, loopBody);
+    return std::make_shared<WhileLoopNode>(condition, loopBody, line, column);
 }
 
 // 解析for循环语句
 std::shared_ptr<ASTNode> Parser::parseForLoopStatement() {
+    // 保存"循环"关键字的位置
+    int line = currentToken.line;
+    int column = currentToken.column;
+    
     expectKeyword("循环");
     expectSeparator("(");
     
@@ -203,7 +228,10 @@ std::shared_ptr<ASTNode> Parser::parseForLoopStatement() {
     if (!matchSeparator(";")) {
         // 检查是否是变量声明
         if (matchKeyword("整数") || matchKeyword("小数") || matchKeyword("字符串") || matchKeyword("布尔")) {
-            // 解析变量声明但不期望分号（分号是for循环语法的一部分）
+            // 保存类型关键字的位置
+            int varLine = currentToken.line;
+            int varColumn = currentToken.column;
+            
             std::string type = currentToken.value;
             getNextToken();
             
@@ -220,7 +248,7 @@ std::shared_ptr<ASTNode> Parser::parseForLoopStatement() {
                 value = parseExpression();
             }
             
-            initialization = std::make_shared<VariableDeclarationNode>(type, name, value);
+            initialization = std::make_shared<VariableDeclarationNode>(type, name, value, varLine, varColumn);
         } else {
             initialization = parseExpression();
         }
@@ -239,6 +267,10 @@ std::shared_ptr<ASTNode> Parser::parseForLoopStatement() {
     if (!matchSeparator(")")) {
         // 检查是否是赋值表达式（标识符 = 表达式）
         if (match(Lexer::TokenType::IDENTIFIER)) {
+            // 保存标识符的位置
+            int assignLine = currentToken.line;
+            int assignColumn = currentToken.column;
+            
             std::string name = currentToken.value;
             getNextToken();
             
@@ -246,7 +278,7 @@ std::shared_ptr<ASTNode> Parser::parseForLoopStatement() {
                 // 这是一个赋值表达式
                 getNextToken();
                 auto value = parseExpression();
-                increment = std::make_shared<AssignmentNode>(name, value);
+                increment = std::make_shared<AssignmentNode>(name, value, assignLine, assignColumn);
             } else {
                 // 不是赋值表达式，回退到普通表达式
                 // 我们需要回退令牌位置，但这里简化处理：重新解析为表达式
@@ -263,7 +295,7 @@ std::shared_ptr<ASTNode> Parser::parseForLoopStatement() {
     auto loopBody = parseStatementBlock();
     expectSeparator("}");
     
-    return std::make_shared<ForLoopNode>(initialization, condition, increment, loopBody);
+    return std::make_shared<ForLoopNode>(initialization, condition, increment, loopBody, line, column);
 }
 
 // 解析语句块
@@ -291,9 +323,11 @@ std::shared_ptr<ASTNode> Parser::parseComparisonExpression() {
     while (matchOperator(">") || matchOperator("<") || matchOperator(">=") || 
            matchOperator("<=") || matchOperator("==") || matchOperator("!=")) {
         std::string op = currentToken.value;
+        int line = currentToken.line;
+        int column = currentToken.column;
         getNextToken();
         auto rightNode = parseAdditiveExpression();
-        leftNode = std::make_shared<BinaryOperationNode>(op, leftNode, rightNode);
+        leftNode = std::make_shared<BinaryOperationNode>(op, leftNode, rightNode, line, column);
     }
     
     return leftNode;
@@ -306,9 +340,11 @@ std::shared_ptr<ASTNode> Parser::parseAdditiveExpression() {
     // 处理连续的加减运算
     while (matchOperator("+") || matchOperator("-")) {
         std::string op = currentToken.value;
+        int line = currentToken.line;
+        int column = currentToken.column;
         getNextToken();
         auto rightNode = parseMultiplicativeExpression();
-        leftNode = std::make_shared<BinaryOperationNode>(op, leftNode, rightNode);
+        leftNode = std::make_shared<BinaryOperationNode>(op, leftNode, rightNode, line, column);
     }
     
     return leftNode;
@@ -321,9 +357,11 @@ std::shared_ptr<ASTNode> Parser::parseMultiplicativeExpression() {
     // 处理连续的乘除运算
     while (matchOperator("*") || matchOperator("/")) {
         std::string op = currentToken.value;
+        int line = currentToken.line;
+        int column = currentToken.column;
         getNextToken();
         auto rightNode = parsePrimaryExpression();
-        leftNode = std::make_shared<BinaryOperationNode>(op, leftNode, rightNode);
+        leftNode = std::make_shared<BinaryOperationNode>(op, leftNode, rightNode, line, column);
     }
     
     return leftNode;
@@ -332,24 +370,32 @@ std::shared_ptr<ASTNode> Parser::parseMultiplicativeExpression() {
 // 解析基本表达式（数字、字符串、标识符、括号表达式、布尔字面量）
 std::shared_ptr<ASTNode> Parser::parsePrimaryExpression() {
     if (match(Lexer::TokenType::NUMBER)) {
-        auto node = std::make_shared<NumberNode>(std::stod(currentToken.value));
+        int line = currentToken.line;
+        int column = currentToken.column;
+        auto node = std::make_shared<NumberNode>(std::stod(currentToken.value), line, column);
         getNextToken();
         return node;
     }
     else if (match(Lexer::TokenType::STRING)) {
-        auto node = std::make_shared<StringNode>(currentToken.value);
+        int line = currentToken.line;
+        int column = currentToken.column;
+        auto node = std::make_shared<StringNode>(currentToken.value, line, column);
         getNextToken();
         return node;
     }
     else if (match(Lexer::TokenType::IDENTIFIER)) {
-        auto node = std::make_shared<IdentifierNode>(currentToken.value);
+        int line = currentToken.line;
+        int column = currentToken.column;
+        auto node = std::make_shared<IdentifierNode>(currentToken.value, line, column);
         getNextToken();
         return node;
     }
     else if (matchKeyword("真") || matchKeyword("假")) {
         // 布尔字面量：真 -> true, 假 -> false
+        int line = currentToken.line;
+        int column = currentToken.column;
         bool boolValue = (currentToken.value == "真");
-        auto node = std::make_shared<BoolNode>(boolValue);
+        auto node = std::make_shared<BoolNode>(boolValue, line, column);
         getNextToken();
         return node;
     }

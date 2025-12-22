@@ -6,9 +6,22 @@
 #include <vector>
 #include <memory>
 
+// 位置信息结构
+struct SourceLocation {
+    int line;   // 行号
+    int column; // 列号
+    
+    SourceLocation() : line(0), column(0) {}
+    SourceLocation(int l, int c) : line(l), column(c) {}
+};
+
 // 抽象语法树节点基类
 class ASTNode {
 public:
+    SourceLocation location; // 源代码位置
+    
+    ASTNode() : location(0, 0) {}
+    ASTNode(int line, int col) : location(line, col) {}
     virtual ~ASTNode() = default;
     virtual void print(int indent = 0) const = 0;
 };
@@ -18,6 +31,8 @@ class ProgramNode : public ASTNode {
 public:
     std::vector<std::shared_ptr<ASTNode>> statements; // 语句列表
 
+    ProgramNode() = default;
+    ProgramNode(int line, int col) : ASTNode(line, col) {}
     void print(int indent) const override;
 };
 
@@ -28,8 +43,8 @@ public:
     std::string name;  // 变量名
     std::shared_ptr<ASTNode> value; // 初始值
 
-    VariableDeclarationNode(const std::string& t, const std::string& n, std::shared_ptr<ASTNode> v = nullptr)
-        : type(t), name(n), value(v) {}
+    VariableDeclarationNode(const std::string& t, const std::string& n, std::shared_ptr<ASTNode> v = nullptr, int line = 0, int col = 0)
+        : ASTNode(line, col), type(t), name(n), value(v) {}
 
     void print(int indent) const override;
 };
@@ -40,8 +55,8 @@ public:
     std::string name;  // 变量名
     std::shared_ptr<ASTNode> value; // 赋值表达式
 
-    AssignmentNode(const std::string& n, std::shared_ptr<ASTNode> v)
-        : name(n), value(v) {}
+    AssignmentNode(const std::string& n, std::shared_ptr<ASTNode> v, int line = 0, int col = 0)
+        : ASTNode(line, col), name(n), value(v) {}
 
     void print(int indent) const override;
 };
@@ -53,8 +68,8 @@ public:
     std::shared_ptr<ASTNode> left;  // 左操作数
     std::shared_ptr<ASTNode> right; // 右操作数
 
-    BinaryOperationNode(const std::string& op, std::shared_ptr<ASTNode> l, std::shared_ptr<ASTNode> r)
-        : op(op), left(l), right(r) {}
+    BinaryOperationNode(const std::string& op, std::shared_ptr<ASTNode> l, std::shared_ptr<ASTNode> r, int line = 0, int col = 0)
+        : ASTNode(line, col), op(op), left(l), right(r) {}
 
     void print(int indent) const override;
 };
@@ -64,7 +79,7 @@ class NumberNode : public ASTNode {
 public:
     double value; // 数值
 
-    NumberNode(double v) : value(v) {}
+    NumberNode(double v, int line = 0, int col = 0) : ASTNode(line, col), value(v) {}
 
     void print(int indent) const override;
 };
@@ -74,7 +89,7 @@ class StringNode : public ASTNode {
 public:
     std::string value; // 字符串值
 
-    StringNode(const std::string& v) : value(v) {}
+    StringNode(const std::string& v, int line = 0, int col = 0) : ASTNode(line, col), value(v) {}
 
     void print(int indent) const override;
 };
@@ -84,7 +99,7 @@ class BoolNode : public ASTNode {
 public:
     bool value; // 布尔值
 
-    BoolNode(bool v) : value(v) {}
+    BoolNode(bool v, int line = 0, int col = 0) : ASTNode(line, col), value(v) {}
 
     void print(int indent) const override;
 };
@@ -94,7 +109,7 @@ class IdentifierNode : public ASTNode {
 public:
     std::string name; // 标识符名
 
-    IdentifierNode(const std::string& n) : name(n) {}
+    IdentifierNode(const std::string& n, int line = 0, int col = 0) : ASTNode(line, col), name(n) {}
 
     void print(int indent) const override;
 };
@@ -104,7 +119,7 @@ class PrintNode : public ASTNode {
 public:
     std::shared_ptr<ASTNode> expression; // 要打印的表达式
 
-    PrintNode(std::shared_ptr<ASTNode> expr) : expression(expr) {}
+    PrintNode(std::shared_ptr<ASTNode> expr, int line = 0, int col = 0) : ASTNode(line, col), expression(expr) {}
 
     void print(int indent) const override;
 };
@@ -116,8 +131,8 @@ public:
     std::shared_ptr<ASTNode> ifBranch;    // if分支
     std::shared_ptr<ASTNode> elseBranch;  // else分支
 
-    IfNode(std::shared_ptr<ASTNode> cond, std::shared_ptr<ASTNode> ifBranch, std::shared_ptr<ASTNode> elseBranch = nullptr)
-        : condition(cond), ifBranch(ifBranch), elseBranch(elseBranch) {}
+    IfNode(std::shared_ptr<ASTNode> cond, std::shared_ptr<ASTNode> ifBranch, std::shared_ptr<ASTNode> elseBranch = nullptr, int line = 0, int col = 0)
+        : ASTNode(line, col), condition(cond), ifBranch(ifBranch), elseBranch(elseBranch) {}
 
     void print(int indent) const override;
 };
@@ -128,8 +143,8 @@ public:
     std::shared_ptr<ASTNode> condition;       // 循环条件
     std::shared_ptr<ProgramNode> loopBody;    // 循环体
 
-    WhileLoopNode(std::shared_ptr<ASTNode> cond, std::shared_ptr<ProgramNode> body)
-        : condition(cond), loopBody(body) {}
+    WhileLoopNode(std::shared_ptr<ASTNode> cond, std::shared_ptr<ProgramNode> body, int line = 0, int col = 0)
+        : ASTNode(line, col), condition(cond), loopBody(body) {}
 
     void print(int indent) const override;
 };
@@ -143,8 +158,8 @@ public:
     std::shared_ptr<ProgramNode> loopBody;   // 循环体
 
     ForLoopNode(std::shared_ptr<ASTNode> init, std::shared_ptr<ASTNode> cond, 
-               std::shared_ptr<ASTNode> inc, std::shared_ptr<ProgramNode> body)
-        : initialization(init), condition(cond), increment(inc), loopBody(body) {}
+               std::shared_ptr<ASTNode> inc, std::shared_ptr<ProgramNode> body, int line = 0, int col = 0)
+        : ASTNode(line, col), initialization(init), condition(cond), increment(inc), loopBody(body) {}
 
     void print(int indent) const override;
 };
