@@ -131,8 +131,21 @@ bool Lexer::isIdentifierChar(char c) {
 Lexer::Token Lexer::getNextToken() {
     skipWhitespace();
 
+    // 计算当前列号（从1开始）
+    int column = 1;
+    if (position > 0) {
+        // 查找当前行的起始位置
+        size_t lineStart = source.rfind('\n', position - 1);
+        if (lineStart == std::string::npos) {
+            lineStart = 0;
+        } else {
+            lineStart++; // 跳过换行符
+        }
+        column = static_cast<int>(position - lineStart) + 1;
+    }
+
     if (currentChar == '\0') {
-        return Token(TokenType::END, "", line);
+        return Token(TokenType::END, "", line, column);
     }
 
     // 标识符或关键字
@@ -163,9 +176,9 @@ Lexer::Token Lexer::getNextToken() {
         
         // 检查是否是关键字
         if (keywordMap.find(identifier) != keywordMap.end()) {
-            return Token(TokenType::KEYWORD, identifier, line);
+            return Token(TokenType::KEYWORD, identifier, line, column);
         }
-        return Token(TokenType::IDENTIFIER, identifier, line);
+        return Token(TokenType::IDENTIFIER, identifier, line, column);
     }
 
     // 数字
@@ -178,7 +191,7 @@ Lexer::Token Lexer::getNextToken() {
             number += currentChar;
             advance();
         }
-        return Token(TokenType::NUMBER, number, line);
+        return Token(TokenType::NUMBER, number, line, column);
     }
 
     // 字符串
@@ -203,7 +216,7 @@ Lexer::Token Lexer::getNextToken() {
             advance();
         }
         
-        return Token(TokenType::STRING, str, line);
+        return Token(TokenType::STRING, str, line, column);
     }
 
     // 运算符和分隔符
@@ -243,8 +256,8 @@ Lexer::Token Lexer::getNextToken() {
     if (opValue == ";" || opValue == "{" || opValue == "}" || 
         opValue == "(" || opValue == ")" || opValue == "[" || 
         opValue == "]" || opValue == "," || opValue == ":") {
-        return Token(TokenType::SEPARATOR, opValue, line);
+        return Token(TokenType::SEPARATOR, opValue, line, column);
     } else {
-        return Token(TokenType::OPERATOR, opValue, line);
+        return Token(TokenType::OPERATOR, opValue, line, column);
     }
 }

@@ -79,6 +79,16 @@ public:
     void print(int indent) const override;
 };
 
+// 布尔字面量节点
+class BoolNode : public ASTNode {
+public:
+    bool value; // 布尔值
+
+    BoolNode(bool v) : value(v) {}
+
+    void print(int indent) const override;
+};
+
 // 标识符节点
 class IdentifierNode : public ASTNode {
 public:

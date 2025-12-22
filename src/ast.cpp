@@ -44,6 +44,11 @@ void StringNode::print(int indent) const {
     std::cout << std::string(indent, ' ') << "String: \"" << value << "\"";
 }
 
+// 布尔字面量节点打印
+void BoolNode::print(int indent) const {
+    std::cout << std::string(indent, ' ') << "Bool: " << (value ? "true" : "false");
+}
+
 // 标识符节点打印
 void IdentifierNode::print(int indent) const {
     std::cout << std::string(indent, ' ') << "Identifier: " << name;

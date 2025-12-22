@@ -106,6 +106,34 @@ int main(int argc, char* argv[]) {
         std::cout << "源代码:" << std::endl;
         std::cout << example4 << std::endl;
         CC_Language::run(example4);
+        
+        // 示例5: 布尔类型示例
+        std::string example5 = 
+            "布尔 条件1 = 真;\n"
+            "布尔 条件2 = 假;\n"
+            "打印(条件1);\n"
+            "打印(条件2);\n\n"
+            
+            "如果(条件1) {\n"
+            "    打印(\"条件1为真\");\n"
+            "}\n\n"
+            
+            "如果(条件2) {\n"
+            "    打印(\"条件2为真\");\n"
+            "} 否则 {\n"
+            "    打印(\"条件2为假\");\n"
+            "}\n\n"
+            
+            "布尔 比较结果 = 10 > 5;\n"
+            "打印(比较结果);\n"
+            "如果(比较结果) {\n"
+            "    打印(\"10 > 5 为真\");\n"
+            "}\n";
+        
+        std::cout << "\n示例5: 布尔类型示例" << std::endl;
+        std::cout << "源代码:" << std::endl;
+        std::cout << example5 << std::endl;
+        CC_Language::run(example5);
     }
     
     return 0;

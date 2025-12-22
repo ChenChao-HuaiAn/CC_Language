@@ -347,9 +347,9 @@ std::shared_ptr<ASTNode> Parser::parsePrimaryExpression() {
         return node;
     }
     else if (matchKeyword("真") || matchKeyword("假")) {
-        // 布尔字面量：真 -> 1.0, 假 -> 0.0
-        double boolValue = (currentToken.value == "真") ? 1.0 : 0.0;
-        auto node = std::make_shared<NumberNode>(boolValue);
+        // 布尔字面量：真 -> true, 假 -> false
+        bool boolValue = (currentToken.value == "真");
+        auto node = std::make_shared<BoolNode>(boolValue);
         getNextToken();
         return node;
     }

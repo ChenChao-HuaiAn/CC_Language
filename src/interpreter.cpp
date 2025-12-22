@@ -2,6 +2,27 @@
 #include <iostream>
 #include <stdexcept>
 
+using namespace CC_Exception;
+
+// 辅助函数：获取变量值
+VariableValue Interpreter::getVariable(const std::string& name) const {
+    auto it = variables.find(name);
+    if (it != variables.end()) {
+        return it->second;
+    }
+    throw UndefinedVariableError(name);
+}
+
+// 辅助函数：设置变量值
+void Interpreter::setVariable(const std::string& name, const VariableValue& value) {
+    variables[name] = value;
+}
+
+// 辅助函数：检查变量是否存在
+bool Interpreter::hasVariable(const std::string& name) const {
+    return variables.find(name) != variables.end();
+}
+
 // 执行AST节点
 void Interpreter::execute(const std::shared_ptr<ASTNode>& node) {
     if (auto programNode = std::dynamic_pointer_cast<ProgramNode>(node)) {
@@ -45,62 +66,53 @@ void Interpreter::executeStatement(const std::shared_ptr<ASTNode>& node) {
         executeProgram(programNode);
     }
     else {
-        throw std::runtime_error("Unknown AST node type");
+        throw RuntimeError("未知的AST节点类型");
     }
 }
 
 // 执行打印语句
 void Interpreter::executePrint(const std::shared_ptr<PrintNode>& node) {
-    auto value = evaluate(node->expression);
-    std::cout << value << std::endl;
+    VariableValue value = evaluate(node->expression);
+    std::cout << value.toString() << std::endl;
 }
 
 // 执行变量声明
 void Interpreter::executeVariableDeclaration(const std::shared_ptr<VariableDeclarationNode>& node) {
-    if (node->type == "整数" || node->type == "小数") {
-        if (node->value) {
-            numberVariables[node->name] = evaluateNumber(node->value);
-        } else {
-            numberVariables[node->name] = 0;
+    if (node->value) {
+        VariableValue value = evaluate(node->value);
+        setVariable(node->name, value);
+    } else {
+        // 根据类型设置默认值
+        if (node->type == "整数" || node->type == "小数") {
+            setVariable(node->name, VariableValue(0.0));
         }
-    }
-    else if (node->type == "字符串") {
-        if (node->value) {
-            stringVariables[node->name] = evaluateString(node->value);
-        } else {
-            stringVariables[node->name] = "";
+        else if (node->type == "字符串") {
+            setVariable(node->name, VariableValue(""));
         }
-    }
-    else if (node->type == "布尔") {
-        if (node->value) {
-            boolVariables[node->name] = evaluateNumber(node->value) != 0;
-        } else {
-            boolVariables[node->name] = false;
+        else if (node->type == "布尔") {
+            setVariable(node->name, VariableValue(false));
         }
     }
 }
 
 // 执行赋值语句
 void Interpreter::executeAssignment(const std::shared_ptr<AssignmentNode>& node) {
-    // 检查变量是否存在
-    if (numberVariables.find(node->name) != numberVariables.end()) {
-        numberVariables[node->name] = evaluateNumber(node->value);
-    }
-    else if (stringVariables.find(node->name) != stringVariables.end()) {
-        stringVariables[node->name] = evaluateString(node->value);
-    }
-    else if (boolVariables.find(node->name) != boolVariables.end()) {
-        boolVariables[node->name] = evaluateNumber(node->value) != 0;
-    }
-    else {
-        // 默认创建为数值变量
-        numberVariables[node->name] = evaluateNumber(node->value);
-    }
+    VariableValue value = evaluate(node->value);
+    setVariable(node->name, value);
 }
 
 // 执行条件语句
 void Interpreter::executeIf(const std::shared_ptr<IfNode>& node) {
-    bool conditionResult = evaluateNumber(node->condition) != 0;
+    VariableValue conditionValue = evaluate(node->condition);
+    bool conditionResult = false;
+    
+    if (conditionValue.isBool()) {
+        conditionResult = conditionValue.getBool();
+    } else if (conditionValue.isNumber()) {
+        conditionResult = conditionValue.getNumber() != 0;
+    } else {
+        throw TypeError("条件表达式必须是布尔或数值类型");
+    }
     
     if (conditionResult) {
         execute(node->ifBranch);
@@ -112,7 +124,22 @@ void Interpreter::executeIf(const std::shared_ptr<IfNode>& node) {
 
 // 执行while循环
 void Interpreter::executeWhileLoop(const std::shared_ptr<WhileLoopNode>& node) {
-    while (evaluateNumber(node->condition) != 0) {
+    while (true) {
+        VariableValue conditionValue = evaluate(node->condition);
+        bool conditionResult = false;
+        
+        if (conditionValue.isBool()) {
+            conditionResult = conditionValue.getBool();
+        } else if (conditionValue.isNumber()) {
+            conditionResult = conditionValue.getNumber() != 0;
+        } else {
+            throw TypeError("循环条件必须是布尔或数值类型");
+        }
+        
+        if (!conditionResult) {
+            break;
+        }
+        
         executeProgram(node->loopBody);
     }
 }
@@ -128,7 +155,18 @@ void Interpreter::executeForLoop(const std::shared_ptr<ForLoopNode>& node) {
     while (true) {
         // 检查条件
         if (node->condition) {
-            if (evaluateNumber(node->condition) == 0) {
+            VariableValue conditionValue = evaluate(node->condition);
+            bool conditionResult = false;
+            
+            if (conditionValue.isBool()) {
+                conditionResult = conditionValue.getBool();
+            } else if (conditionValue.isNumber()) {
+                conditionResult = conditionValue.getNumber() != 0;
+            } else {
+                throw TypeError("循环条件必须是布尔或数值类型");
+            }
+            
+            if (!conditionResult) {
                 break;
             }
         }
@@ -143,86 +181,98 @@ void Interpreter::executeForLoop(const std::shared_ptr<ForLoopNode>& node) {
     }
 }
 
-// 将表达式求值为数值
-double Interpreter::evaluateNumber(const std::shared_ptr<ASTNode>& node) {
+// 将表达式求值为VariableValue
+VariableValue Interpreter::evaluate(const std::shared_ptr<ASTNode>& node) {
     if (auto numberNode = std::dynamic_pointer_cast<NumberNode>(node)) {
-        return numberNode->value;
-    }
-    else if (auto identifierNode = std::dynamic_pointer_cast<IdentifierNode>(node)) {
-        auto varName = identifierNode->name;
-        if (numberVariables.find(varName) != numberVariables.end()) {
-            return numberVariables[varName];
-        } else if (boolVariables.find(varName) != boolVariables.end()) {
-            return boolVariables[varName] ? 1.0 : 0.0;
-        } else {
-            throw std::runtime_error("Undefined variable: " + varName);
-        }
-    }
-    else if (auto binOpNode = std::dynamic_pointer_cast<BinaryOperationNode>(node)) {
-        double leftValue = evaluateNumber(binOpNode->left);
-        double rightValue = evaluateNumber(binOpNode->right);
-        
-        // 算术运算符
-        if (binOpNode->op == "+") return leftValue + rightValue;
-        if (binOpNode->op == "-") return leftValue - rightValue;
-        if (binOpNode->op == "*") return leftValue * rightValue;
-        if (binOpNode->op == "/") return rightValue != 0 ? leftValue / rightValue : 0;
-        
-        // 比较运算符（返回布尔值：1表示true，0表示false）
-        if (binOpNode->op == ">") return leftValue > rightValue ? 1 : 0;
-        if (binOpNode->op == "<") return leftValue < rightValue ? 1 : 0;
-        if (binOpNode->op == ">=") return leftValue >= rightValue ? 1 : 0;
-        if (binOpNode->op == "<=") return leftValue <= rightValue ? 1 : 0;
-        if (binOpNode->op == "==") return leftValue == rightValue ? 1 : 0;
-        if (binOpNode->op == "!=") return leftValue != rightValue ? 1 : 0;
-        
-        throw std::runtime_error("Unknown operator: " + binOpNode->op);
+        return VariableValue(numberNode->value);
     }
     else if (auto stringNode = std::dynamic_pointer_cast<StringNode>(node)) {
-        // 尝试将字符串转换为数字
-        try {
-            return std::stod(stringNode->value);
-        } catch (...) {
-            return 0;
-        }
+        return VariableValue(stringNode->value);
     }
-    else {
-        throw std::runtime_error("Cannot evaluate as number");
-    }
-}
-
-// 将表达式求值为字符串
-std::string Interpreter::evaluateString(const std::shared_ptr<ASTNode>& node) {
-    if (auto stringNode = std::dynamic_pointer_cast<StringNode>(node)) {
-        return stringNode->value;
+    else if (auto boolNode = std::dynamic_pointer_cast<BoolNode>(node)) {
+        return VariableValue(boolNode->value);
     }
     else if (auto identifierNode = std::dynamic_pointer_cast<IdentifierNode>(node)) {
-        auto varName = identifierNode->name;
-        if (stringVariables.find(varName) != stringVariables.end()) {
-            return stringVariables[varName];
-        } else {
-            throw std::runtime_error("Undefined string variable: " + varName);
-        }
+        return getVariable(identifierNode->name);
     }
-    else if (auto numberNode = std::dynamic_pointer_cast<NumberNode>(node)) {
-        return std::to_string(numberNode->value);
+    else if (auto binOpNode = std::dynamic_pointer_cast<BinaryOperationNode>(node)) {
+        VariableValue leftValue = evaluate(binOpNode->left);
+        VariableValue rightValue = evaluate(binOpNode->right);
+        
+        // 算术运算符
+        if (binOpNode->op == "+") {
+            if (leftValue.isNumber() && rightValue.isNumber()) {
+                return VariableValue(leftValue.getNumber() + rightValue.getNumber());
+            } else if (leftValue.isString() || rightValue.isString()) {
+                return VariableValue(leftValue.toString() + rightValue.toString());
+            }
+        }
+        if (binOpNode->op == "-") {
+            if (leftValue.isNumber() && rightValue.isNumber()) {
+                return VariableValue(leftValue.getNumber() - rightValue.getNumber());
+            }
+        }
+        if (binOpNode->op == "*") {
+            if (leftValue.isNumber() && rightValue.isNumber()) {
+                return VariableValue(leftValue.getNumber() * rightValue.getNumber());
+            }
+        }
+        if (binOpNode->op == "/") {
+            if (leftValue.isNumber() && rightValue.isNumber()) {
+                double right = rightValue.getNumber();
+                return VariableValue(right != 0 ? leftValue.getNumber() / right : 0);
+            }
+        }
+        
+        // 比较运算符（返回布尔值）
+        if (binOpNode->op == ">") {
+            if (leftValue.isNumber() && rightValue.isNumber()) {
+                return VariableValue(leftValue.getNumber() > rightValue.getNumber());
+            }
+        }
+        if (binOpNode->op == "<") {
+            if (leftValue.isNumber() && rightValue.isNumber()) {
+                return VariableValue(leftValue.getNumber() < rightValue.getNumber());
+            }
+        }
+        if (binOpNode->op == ">=") {
+            if (leftValue.isNumber() && rightValue.isNumber()) {
+                return VariableValue(leftValue.getNumber() >= rightValue.getNumber());
+            }
+        }
+        if (binOpNode->op == "<=") {
+            if (leftValue.isNumber() && rightValue.isNumber()) {
+                return VariableValue(leftValue.getNumber() <= rightValue.getNumber());
+            }
+        }
+        if (binOpNode->op == "==") {
+            return VariableValue(leftValue.toString() == rightValue.toString());
+        }
+        if (binOpNode->op == "!=") {
+            return VariableValue(leftValue.toString() != rightValue.toString());
+        }
+        
+        throw RuntimeError("未知的运算符: " + binOpNode->op);
     }
     else {
-        return "Cannot evaluate as string";
+        throw RuntimeError("无法求值的表达式类型");
     }
 }
 
-// 通用求值函数
-std::string Interpreter::evaluate(const std::shared_ptr<ASTNode>& node) {
-    try {
-        return evaluateString(node);
+// 将表达式求值为数值（兼容性）
+double Interpreter::evaluateNumber(const std::shared_ptr<ASTNode>& node) {
+    VariableValue value = evaluate(node);
+    if (value.isNumber()) {
+        return value.getNumber();
+    } else if (value.isBool()) {
+        return value.getBool() ? 1.0 : 0.0;
+    } else {
+        throw TypeError("表达式不是数值类型");
     }
-    catch (...) {
-        try {
-            return std::to_string(evaluateNumber(node));
-        }
-        catch (...) {
-            return "Cannot evaluate";
-        }
-    }
+}
+
+// 将表达式求值为字符串（兼容性）
+std::string Interpreter::evaluateString(const std::shared_ptr<ASTNode>& node) {
+    VariableValue value = evaluate(node);
+    return value.toString();
 }

@@ -26,9 +26,10 @@ public:
         TokenType type;   // 令牌类型
         std::string value; // 令牌值
         int line;          // 所在行号
+        int column;        // 所在列号（从1开始）
         
-        Token() : type(END), value(""), line(0) {}
-        Token(TokenType t, const std::string& v, int l) : type(t), value(v), line(l) {}
+        Token() : type(END), value(""), line(0), column(0) {}
+        Token(TokenType t, const std::string& v, int l, int c) : type(t), value(v), line(l), column(c) {}
     };
 
 private:
