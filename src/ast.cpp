@@ -104,3 +104,44 @@ void ForLoopNode::print(int indent) const {
         loopBody->print(indent + 4);
     }
 }
+
+// 函数参数节点打印
+void FunctionParameterNode::print(int indent) const {
+    std::cout << std::string(indent, ' ') << "FunctionParameter [line:" << location.line << ", col:" << location.column << "]: " << type << " " << name << std::endl;
+}
+
+// 函数声明节点打印
+void FunctionDeclarationNode::print(int indent) const {
+    std::cout << std::string(indent, ' ') << "FunctionDeclaration [line:" << location.line << ", col:" << location.column << "]: " << returnType << " " << name << std::endl;
+    if (!parameters.empty()) {
+        std::cout << std::string(indent + 2, ' ') << "Parameters:" << std::endl;
+        for (const auto& param : parameters) {
+            param->print(indent + 4);
+        }
+    }
+    std::cout << std::string(indent + 2, ' ') << "Body:" << std::endl;
+    if (body) {
+        body->print(indent + 4);
+    }
+}
+
+// 函数调用节点打印
+void FunctionCallNode::print(int indent) const {
+    std::cout << std::string(indent, ' ') << "FunctionCall [line:" << location.line << ", col:" << location.column << "]: " << name << std::endl;
+    if (!arguments.empty()) {
+        std::cout << std::string(indent + 2, ' ') << "Arguments:" << std::endl;
+        for (const auto& arg : arguments) {
+            arg->print(indent + 4);
+        }
+    }
+}
+
+// 返回语句节点打印
+void ReturnNode::print(int indent) const {
+    std::cout << std::string(indent, ' ') << "ReturnStatement [line:" << location.line << ", col:" << location.column << "]:" << std::endl;
+    if (value) {
+        value->print(indent + 2);
+    } else {
+        std::cout << std::string(indent + 2, ' ') << "(void)" << std::endl;
+    }
+}

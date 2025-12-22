@@ -62,6 +62,13 @@ void Interpreter::executeStatement(const std::shared_ptr<ASTNode>& node) {
     else if (auto forNode = std::dynamic_pointer_cast<ForLoopNode>(node)) {
         executeForLoop(forNode);
     }
+    else if (auto funcDeclNode = std::dynamic_pointer_cast<FunctionDeclarationNode>(node)) {
+        executeFunctionDeclaration(funcDeclNode);
+    }
+    else if (auto returnNode = std::dynamic_pointer_cast<ReturnNode>(node)) {
+        // 返回语句应该在函数内部执行，这里直接求值并存储结果
+        lastResult = executeReturn(returnNode);
+    }
     else if (auto programNode = std::dynamic_pointer_cast<ProgramNode>(node)) {
         executeProgram(programNode);
     }
@@ -195,6 +202,9 @@ VariableValue Interpreter::evaluate(const std::shared_ptr<ASTNode>& node) {
     }
     else if (auto identifierNode = std::dynamic_pointer_cast<IdentifierNode>(node)) {
         return getVariable(identifierNode->name);
+    }
+    else if (auto funcCallNode = std::dynamic_pointer_cast<FunctionCallNode>(node)) {
+        return executeFunctionCall(funcCallNode);
     }
     else if (auto binOpNode = std::dynamic_pointer_cast<BinaryOperationNode>(node)) {
         // 处理逻辑运算符（短路求值）
@@ -358,4 +368,93 @@ double Interpreter::evaluateNumber(const std::shared_ptr<ASTNode>& node) {
 std::string Interpreter::evaluateString(const std::shared_ptr<ASTNode>& node) {
     VariableValue value = evaluate(node);
     return value.toString();
+}
+
+// 检查函数是否存在
+bool Interpreter::hasFunction(const std::string& name) const {
+    return functions.find(name) != functions.end();
+}
+
+// 获取函数信息
+FunctionInfo Interpreter::getFunction(const std::string& name) const {
+    auto it = functions.find(name);
+    if (it != functions.end()) {
+        return it->second;
+    }
+    throw RuntimeError("未定义的函数: " + name);
+}
+
+// 设置函数信息
+void Interpreter::setFunction(const std::string& name, const FunctionInfo& funcInfo) {
+    functions[name] = funcInfo;
+}
+
+// 执行函数声明
+void Interpreter::executeFunctionDeclaration(const std::shared_ptr<FunctionDeclarationNode>& node) {
+    // 提取参数信息
+    std::vector<std::pair<std::string, std::string>> params;
+    for (const auto& param : node->parameters) {
+        params.push_back({param->type, param->name});
+    }
+    
+    // 创建函数信息并存储
+    FunctionInfo funcInfo(node->returnType, params, node->body);
+    setFunction(node->name, funcInfo);
+}
+
+// 执行返回语句
+VariableValue Interpreter::executeReturn(const std::shared_ptr<ReturnNode>& node) {
+    if (node->value) {
+        return evaluate(node->value);
+    }
+    // 如果没有返回值，返回未定义值
+    return VariableValue();
+}
+
+// 执行函数调用
+VariableValue Interpreter::executeFunctionCall(const std::shared_ptr<FunctionCallNode>& node) {
+    // 检查函数是否存在
+    if (!hasFunction(node->name)) {
+        throw RuntimeError("未定义的函数: " + node->name);
+    }
+    
+    // 获取函数信息
+    FunctionInfo funcInfo = getFunction(node->name);
+    
+    // 检查参数数量是否匹配
+    if (node->arguments.size() != funcInfo.parameters.size()) {
+        throw RuntimeError("函数 " + node->name + " 期望 " + 
+                          std::to_string(funcInfo.parameters.size()) + 
+                          " 个参数，但提供了 " + 
+                          std::to_string(node->arguments.size()) + " 个");
+    }
+    
+    // 保存当前变量状态（用于恢复）
+    std::map<std::string, VariableValue> savedVariables = variables;
+    
+    try {
+        // 清空当前作用域，为函数参数创建新作用域
+        variables.clear();
+        
+        // 计算参数值并设置到函数作用域中
+        for (size_t i = 0; i < node->arguments.size(); i++) {
+            VariableValue argValue = evaluate(node->arguments[i]);
+            std::string paramName = funcInfo.parameters[i].second;
+            setVariable(paramName, argValue);
+        }
+        
+        // 执行函数体
+        executeProgram(funcInfo.body);
+        
+        // 恢复之前的变量状态
+        variables = savedVariables;
+        
+        // 返回最后一个表达式的结果（如果有）
+        return lastResult;
+    }
+    catch (...) {
+        // 发生异常时恢复变量状态
+        variables = savedVariables;
+        throw;
+    }
 }

@@ -164,4 +164,55 @@ public:
     void print(int indent) const override;
 };
 
+// 函数参数节点
+class FunctionParameterNode : public ASTNode {
+public:
+    std::string type;  // 参数类型
+    std::string name;  // 参数名
+
+    FunctionParameterNode(const std::string& t, const std::string& n, int line = 0, int col = 0)
+        : ASTNode(line, col), type(t), name(n) {}
+
+    void print(int indent) const override;
+};
+
+// 函数声明节点
+class FunctionDeclarationNode : public ASTNode {
+public:
+    std::string returnType;  // 返回类型
+    std::string name;        // 函数名
+    std::vector<std::shared_ptr<FunctionParameterNode>> parameters; // 参数列表
+    std::shared_ptr<ProgramNode> body; // 函数体
+
+    FunctionDeclarationNode(const std::string& retType, const std::string& n, 
+                          const std::vector<std::shared_ptr<FunctionParameterNode>>& params,
+                          std::shared_ptr<ProgramNode> b, int line = 0, int col = 0)
+        : ASTNode(line, col), returnType(retType), name(n), parameters(params), body(b) {}
+
+    void print(int indent) const override;
+};
+
+// 函数调用节点
+class FunctionCallNode : public ASTNode {
+public:
+    std::string name;  // 函数名
+    std::vector<std::shared_ptr<ASTNode>> arguments; // 参数列表
+
+    FunctionCallNode(const std::string& n, const std::vector<std::shared_ptr<ASTNode>>& args, int line = 0, int col = 0)
+        : ASTNode(line, col), name(n), arguments(args) {}
+
+    void print(int indent) const override;
+};
+
+// 返回语句节点
+class ReturnNode : public ASTNode {
+public:
+    std::shared_ptr<ASTNode> value; // 返回值表达式
+
+    ReturnNode(std::shared_ptr<ASTNode> v = nullptr, int line = 0, int col = 0)
+        : ASTNode(line, col), value(v) {}
+
+    void print(int indent) const override;
+};
+
 #endif // AST_H

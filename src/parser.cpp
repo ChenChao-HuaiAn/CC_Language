@@ -89,9 +89,40 @@ std::shared_ptr<ASTNode> Parser::parseStatement() {
     else if (matchKeyword("循环")) {
         return parseForLoopStatement();
     }
-    // 赋值语句
-    else if (match(Lexer::TokenType::IDENTIFIER)) {
-        return parseAssignmentStatement();
+    // 函数声明
+    else if (matchKeyword("函数")) {
+        return parseFunctionDeclaration();
+    }
+    // 返回语句
+    else if (matchKeyword("返回")) {
+        return parseReturnStatement();
+    }
+    // 主程序声明（特殊函数）
+    else if (matchKeyword("主程序")) {
+        return parseMainProgramDeclaration();
+    }
+    // 检查是否是标识符，需要区分赋值语句和函数调用表达式
+    else if (match(Lexer::TokenType::IDENTIFIER) || match(Lexer::TokenType::KEYWORD)) {
+        // 保存当前令牌以便检查下一个令牌
+        std::string identifierName = currentToken.value;
+        Lexer::Token currentTokenCopy = currentToken;
+        
+        // 临时获取下一个令牌来检查
+        getNextToken();
+        bool isFunctionCall = matchSeparator("(");
+        
+        // 恢复令牌状态
+        currentToken = currentTokenCopy;
+        
+        if (isFunctionCall) {
+            // 这是一个函数调用表达式语句
+            auto expr = parseExpression();
+            expectSeparator(";");
+            return expr;
+        } else {
+            // 这是一个赋值语句
+            return parseAssignmentStatement();
+        }
     }
     // 表达式语句（以分号结束的表达式）
     else {
@@ -407,7 +438,7 @@ std::shared_ptr<ASTNode> Parser::parseMultiplicativeExpression() {
     return leftNode;
 }
 
-// 解析基本表达式（数字、字符串、标识符、括号表达式、布尔字面量）
+// 解析基本表达式（数字、字符串、标识符、括号表达式、布尔字面量、函数调用）
 std::shared_ptr<ASTNode> Parser::parsePrimaryExpression() {
     // 处理"非"运算符（一元运算符）
     if (matchKeyword("非")) {
@@ -429,12 +460,21 @@ std::shared_ptr<ASTNode> Parser::parsePrimaryExpression() {
         getNextToken();
         return node;
     }
-    else if (match(Lexer::TokenType::IDENTIFIER)) {
+    else if (match(Lexer::TokenType::IDENTIFIER) || match(Lexer::TokenType::KEYWORD)) {
+        // 保存标识符或关键字信息
+        std::string name = currentToken.value;
         int line = currentToken.line;
         int column = currentToken.column;
-        auto node = std::make_shared<IdentifierNode>(currentToken.value, line, column);
         getNextToken();
-        return node;
+        
+        // 检查是否是函数调用（标识符或关键字后跟左括号）
+        if (matchSeparator("(")) {
+            // 这是一个函数调用
+            return parseFunctionCall(name);
+        } else {
+            // 普通标识符或关键字
+            return std::make_shared<IdentifierNode>(name, line, column);
+        }
     }
     else if (matchKeyword("真") || matchKeyword("假")) {
         // 布尔字面量：真 -> true, 假 -> false
@@ -454,4 +494,141 @@ std::shared_ptr<ASTNode> Parser::parsePrimaryExpression() {
     else {
         throw std::runtime_error("Expected expression, got: " + currentToken.value);
     }
+}
+
+// 解析函数声明
+std::shared_ptr<ASTNode> Parser::parseFunctionDeclaration() {
+    // 保存"函数"关键字的位置
+    int line = currentToken.line;
+    int column = currentToken.column;
+    
+    expectKeyword("函数");
+    
+    // 解析返回类型
+    std::string returnType = "空";
+    if (matchKeyword("整数") || matchKeyword("小数") || matchKeyword("字符串") || matchKeyword("布尔")) {
+        returnType = currentToken.value;
+        getNextToken();
+    }
+    
+    // 解析函数名
+    if (!match(Lexer::TokenType::IDENTIFIER)) {
+        throw std::runtime_error("Expected function name");
+    }
+    std::string name = currentToken.value;
+    getNextToken();
+    
+    // 解析参数列表
+    expectSeparator("(");
+    std::vector<std::shared_ptr<FunctionParameterNode>> parameters;
+    
+    // 检查是否有参数
+    if (!matchSeparator(")")) {
+        // 解析第一个参数
+        while (true) {
+            // 解析参数类型
+            if (!matchKeyword("整数") && !matchKeyword("小数") && !matchKeyword("字符串") && !matchKeyword("布尔")) {
+                throw std::runtime_error("Expected parameter type");
+            }
+            std::string paramType = currentToken.value;
+            getNextToken();
+            
+            // 解析参数名
+            if (!match(Lexer::TokenType::IDENTIFIER)) {
+                throw std::runtime_error("Expected parameter name");
+            }
+            std::string paramName = currentToken.value;
+            getNextToken();
+            
+            // 创建参数节点
+            parameters.push_back(std::make_shared<FunctionParameterNode>(paramType, paramName, currentToken.line, currentToken.column));
+            
+            // 检查是否有更多参数
+            if (matchSeparator(",")) {
+                getNextToken();
+                continue;
+            } else {
+                break;
+            }
+        }
+    }
+    expectSeparator(")");
+    
+    // 解析函数体
+    expectSeparator("{");
+    auto body = parseStatementBlock();
+    expectSeparator("}");
+    
+    return std::make_shared<FunctionDeclarationNode>(returnType, name, parameters, body, line, column);
+}
+
+// 解析返回语句
+std::shared_ptr<ASTNode> Parser::parseReturnStatement() {
+    // 保存"返回"关键字的位置
+    int line = currentToken.line;
+    int column = currentToken.column;
+    
+    expectKeyword("返回");
+    
+    std::shared_ptr<ASTNode> value = nullptr;
+    // 检查是否有返回值
+    if (!matchSeparator(";")) {
+        value = parseExpression();
+    }
+    
+    expectSeparator(";");
+    return std::make_shared<ReturnNode>(value, line, column);
+}
+
+// 解析函数调用
+std::shared_ptr<ASTNode> Parser::parseFunctionCall(const std::string& functionName) {
+    // 保存函数名的位置（注意：这里使用当前令牌的位置，因为左括号紧跟在函数名后面）
+    int line = currentToken.line;
+    int column = currentToken.column;
+    
+    // 我们已经知道当前令牌是左括号，因为这是在parsePrimaryExpression中检查的
+    expectSeparator("(");
+    
+    std::vector<std::shared_ptr<ASTNode>> arguments;
+    
+    // 检查是否有参数
+    if (!matchSeparator(")")) {
+        // 解析第一个参数
+        while (true) {
+            arguments.push_back(parseExpression());
+            
+            // 检查是否有更多参数
+            if (matchSeparator(",")) {
+                getNextToken();
+                continue;
+            } else {
+                break;
+            }
+        }
+    }
+    expectSeparator(")");
+    
+    return std::make_shared<FunctionCallNode>(functionName, arguments, line, column);
+}
+
+// 解析主程序声明
+std::shared_ptr<ASTNode> Parser::parseMainProgramDeclaration() {
+    // 保存"主程序"关键字的位置
+    int line = currentToken.line;
+    int column = currentToken.column;
+    
+    expectKeyword("主程序");
+    
+    // 解析参数列表（主程序没有参数，但可能有空括号）
+    expectSeparator("(");
+    expectSeparator(")");
+    
+    // 解析函数体
+    expectSeparator("{");
+    auto body = parseStatementBlock();
+    expectSeparator("}");
+    
+    // 主程序本质上是一个特殊的函数声明，返回类型为"空"，函数名为"主程序"，没有参数
+    std::vector<std::shared_ptr<FunctionParameterNode>> parameters; // 空参数列表
+    return std::make_shared<FunctionDeclarationNode>("空", "主程序", parameters, body, line, column);
 }

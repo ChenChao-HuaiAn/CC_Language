@@ -35,32 +35,32 @@ public:
     // 获取值的方法
     double getNumber() const {
         if (type != NUMBER) throw CC_Exception::TypeError("变量不是数值类型");
-        return std::get<double>(value);
+        return std::get<double>(this->value);
     }
 
     std::string getString() const {
         if (type != STRING) throw CC_Exception::TypeError("变量不是字符串类型");
-        return std::get<std::string>(value);
+        return std::get<std::string>(this->value);
     }
 
     bool getBool() const {
         if (type != BOOL) throw CC_Exception::TypeError("变量不是布尔类型");
-        return std::get<bool>(value);
+        return std::get<bool>(this->value);
     }
 
     std::vector<VariableValue> getArray() const {
         if (type != ARRAY) throw CC_Exception::TypeError("变量不是数组类型");
-        return std::get<std::vector<VariableValue>>(value);
+        return std::get<std::vector<VariableValue>>(this->value);
     }
 
     // 转换为字符串表示
     std::string toString() const {
         switch (type) {
-            case NUMBER: return std::to_string(std::get<double>(value));
-            case STRING: return std::get<std::string>(value);
-            case BOOL: return std::get<bool>(value) ? "真" : "假";
+            case NUMBER: return std::to_string(std::get<double>(this->value));
+            case STRING: return std::get<std::string>(this->value);
+            case BOOL: return std::get<bool>(this->value) ? "真" : "假";
             case ARRAY: {
-                auto arr = std::get<std::vector<VariableValue>>(value);
+                auto arr = std::get<std::vector<VariableValue>>(this->value);
                 std::string result = "[";
                 for (size_t i = 0; i < arr.size(); i++) {
                     result += arr[i].toString();
@@ -82,11 +82,27 @@ public:
     bool isUndefined() const { return type == UNDEFINED; }
 };
 
+// 函数信息结构
+struct FunctionInfo {
+    std::string returnType;
+    std::vector<std::pair<std::string, std::string>> parameters; // 参数类型和名称对
+    std::shared_ptr<ProgramNode> body;
+    
+    FunctionInfo() = default;
+    FunctionInfo(const std::string& retType, 
+                const std::vector<std::pair<std::string, std::string>>& params,
+                std::shared_ptr<ProgramNode> b)
+        : returnType(retType), parameters(params), body(b) {}
+};
+
 // 解释器
 class Interpreter {
 private:
     // 统一的变量存储空间
     std::map<std::string, VariableValue> variables;
+    
+    // 函数存储空间
+    std::map<std::string, FunctionInfo> functions;
     
     // 最后一个表达式的结果
     VariableValue lastResult;
@@ -126,6 +142,15 @@ private:
     // 执行for循环
     void executeForLoop(const std::shared_ptr<ForLoopNode>& node);
 
+    // 执行函数声明
+    void executeFunctionDeclaration(const std::shared_ptr<FunctionDeclarationNode>& node);
+
+    // 执行返回语句
+    VariableValue executeReturn(const std::shared_ptr<ReturnNode>& node);
+
+    // 执行函数调用
+    VariableValue executeFunctionCall(const std::shared_ptr<FunctionCallNode>& node);
+
     // 将表达式求值为VariableValue
     VariableValue evaluate(const std::shared_ptr<ASTNode>& node);
 
@@ -143,6 +168,15 @@ private:
 
     // 检查变量是否存在
     bool hasVariable(const std::string& name) const;
+
+    // 检查函数是否存在
+    bool hasFunction(const std::string& name) const;
+
+    // 获取函数信息
+    FunctionInfo getFunction(const std::string& name) const;
+
+    // 设置函数信息
+    void setFunction(const std::string& name, const FunctionInfo& funcInfo);
 };
 
 #endif // INTERPRETER_H

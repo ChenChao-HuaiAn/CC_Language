@@ -34,7 +34,8 @@ Lexer::Lexer(const std::string& input) : source(input), position(0), line(1) {
         {"列表", "list"},
         {"长度", "len"},
         {"中断", "break"},
-        {"继续", "continue"}
+        {"继续", "continue"},
+        {"主程序", "main"}
     };
     
     if (!source.empty()) {

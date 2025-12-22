@@ -64,6 +64,12 @@ private:
     // 解析for循环语句
     std::shared_ptr<ASTNode> parseForLoopStatement();
 
+    // 解析函数声明
+    std::shared_ptr<ASTNode> parseFunctionDeclaration();
+
+    // 解析返回语句
+    std::shared_ptr<ASTNode> parseReturnStatement();
+
     // 解析语句块
     std::shared_ptr<ProgramNode> parseStatementBlock();
 
@@ -85,8 +91,14 @@ private:
     // 解析乘除表达式
     std::shared_ptr<ASTNode> parseMultiplicativeExpression();
 
-    // 解析基本表达式（数字、字符串、标识符、括号表达式）
+    // 解析基本表达式（数字、字符串、标识符、括号表达式、函数调用）
     std::shared_ptr<ASTNode> parsePrimaryExpression();
+
+    // 解析函数调用
+    std::shared_ptr<ASTNode> parseFunctionCall(const std::string& functionName);
+
+    // 解析主程序声明
+    std::shared_ptr<ASTNode> parseMainProgramDeclaration();
 };
 
 #endif // PARSER_H
