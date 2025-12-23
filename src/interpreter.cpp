@@ -331,7 +331,7 @@ VariableValue Interpreter::evaluate(const std::shared_ptr<ASTNode>& node) {
     }
     else if (auto binOpNode = std::dynamic_pointer_cast<BinaryOperationNode>(node)) {
         // 处理逻辑运算符（短路求值）
-        if (binOpNode->op == "与" || binOpNode->op == "或") {
+        if (binOpNode->op == "与" || binOpNode->op == "且" || binOpNode->op == "或") {
             // 先计算左操作数
             VariableValue leftValue = evaluate(binOpNode->left);
             

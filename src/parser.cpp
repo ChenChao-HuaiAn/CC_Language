@@ -412,8 +412,8 @@ std::shared_ptr<ASTNode> Parser::parseLogicalAndExpression() {
     // 解析比较表达式作为左操作数（可能带有"非"前缀）
     auto leftNode = parseComparisonExpressionWithNot();
     
-    // 处理逻辑与运算符
-    while (matchKeyword("与")) {
+    // 处理逻辑与运算符（支持"与"和"且"）
+    while (matchKeyword("与") || matchKeyword("且")) {
         std::string op = currentToken.value;
         int line = currentToken.line;
         int column = currentToken.column;

@@ -25,6 +25,7 @@ Lexer::Lexer(const std::string& input) : source(input), position(0), line(1) {
         {"假", "false"},
         {"空", "null"},
         {"与", "and"},
+        {"且", "and"},  // 添加"且"作为"与"的别名
         {"或", "or"},
         {"非", "not"},
         {"整数", "int"},

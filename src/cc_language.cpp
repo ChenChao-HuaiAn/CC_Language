@@ -2,11 +2,12 @@
 #include "lexer.h"
 #include "parser.h"
 #include "interpreter.h"
+#include "bytecode_vm.h"
 #include "debug.h"
 #include <iostream>
 
 // 运行CC语言程序
-void CC_Language::run(const std::string& sourceCode) {
+void CC_Language::run(const std::string& sourceCode, bool useBytecode) {
     try {
         Lexer lexer(sourceCode);
         Parser parser(lexer);
@@ -17,8 +18,15 @@ void CC_Language::run(const std::string& sourceCode) {
         DEBUG_AST_PRINT(ast);
         DEBUG_EXECUTION_RESULT();
         
-        Interpreter interpreter;
-        interpreter.executeProgram(ast);
+        if (useBytecode) {
+            std::cout << "=== 使用字节码模式 ===" << std::endl;
+            CC_Bytecode::BytecodeInterpreter bytecodeInterpreter(true);
+            bytecodeInterpreter.executeProgram(ast);
+        } else {
+            std::cout << "=== 使用原始解释器模式 ===" << std::endl;
+            Interpreter interpreter;
+            interpreter.executeProgram(ast);
+        }
         std::cout << std::endl; // 添加换行
     }
     catch (const std::exception& e) {

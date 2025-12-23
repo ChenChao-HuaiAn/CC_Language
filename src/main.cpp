@@ -21,11 +21,14 @@ int main(int argc, char* argv[]) {
 
     // 检查命令行参数
     bool debugMode = false;
+    bool bytecodeMode = false;
     std::string filename;
     
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--debug") == 0 || strcmp(argv[i], "-d") == 0) {
             debugMode = true;
+        } else if (strcmp(argv[i], "--bytecode") == 0 || strcmp(argv[i], "-b") == 0) {
+            bytecodeMode = true;
         } else if (filename.empty()) {
             filename = argv[i];
         }
@@ -56,7 +59,7 @@ int main(int argc, char* argv[]) {
         std::cout << "Source code:" << std::endl;
         std::cout << sourceCode << std::endl;
         
-        CC_Language::run(sourceCode);
+        CC_Language::run(sourceCode, bytecodeMode);
     } else {
         // 如果没有命令行参数，运行示例程序
         std::cout << "========== CC_Language 中文编程语言示例 ==========" << std::endl;
@@ -80,7 +83,7 @@ int main(int argc, char* argv[]) {
         std::cout << "\n示例1: 基础变量和条件语句" << std::endl;
         std::cout << "源代码:" << std::endl;
         std::cout << example1 << std::endl;
-        CC_Language::run(example1);
+        CC_Language::run(example1, bytecodeMode);
         
         // 示例2: while循环示例 - 使用简单语法
         std::string example2 = 
@@ -94,7 +97,7 @@ int main(int argc, char* argv[]) {
         std::cout << "\n示例2: while循环示例" << std::endl;
         std::cout << "源代码:" << std::endl;
         std::cout << example2 << std::endl;
-        CC_Language::run(example2);
+        CC_Language::run(example2, bytecodeMode);
         
         // 示例3: 更简单的for循环示例
         std::string example3 = 
@@ -106,7 +109,7 @@ int main(int argc, char* argv[]) {
         std::cout << "\n示例3: for循环示例" << std::endl;
         std::cout << "源代码:" << std::endl;
         std::cout << example3 << std::endl;
-        CC_Language::run(example3);
+        CC_Language::run(example3, bytecodeMode);
         
         // 示例4: 计算阶乘
         std::string example4 = 
@@ -125,7 +128,7 @@ int main(int argc, char* argv[]) {
         std::cout << "\n示例4: 计算阶乘" << std::endl;
         std::cout << "源代码:" << std::endl;
         std::cout << example4 << std::endl;
-        CC_Language::run(example4);
+        CC_Language::run(example4, bytecodeMode);
         
         // 示例5: 布尔类型示例
         std::string example5 = 
@@ -153,7 +156,7 @@ int main(int argc, char* argv[]) {
         std::cout << "\n示例5: 布尔类型示例" << std::endl;
         std::cout << "源代码:" << std::endl;
         std::cout << example5 << std::endl;
-        CC_Language::run(example5);
+        CC_Language::run(example5, bytecodeMode);
     }
     
     return 0;

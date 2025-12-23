@@ -16,6 +16,8 @@ add_executable(CC_Language
     src/ast.cpp
     src/interpreter.cpp
     src/debug.cpp
+    src/bytecode.cpp
+    src/bytecode_vm.cpp
 )
 
 # 包含头文件目录

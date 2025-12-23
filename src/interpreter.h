@@ -232,7 +232,7 @@ public:
     void execute(const std::shared_ptr<ASTNode>& node);
     
     // 执行程序
-    void executeProgram(const std::shared_ptr<ProgramNode>& program);
+    virtual void executeProgram(const std::shared_ptr<ProgramNode>& program);
     
     // 获取最后一个表达式的结果
     VariableValue getLastResult() const { return lastResult; }

@@ -7,7 +7,7 @@
 class CC_Language {
 public:
     // 运行CC语言程序
-    static void run(const std::string& sourceCode);
+    static void run(const std::string& sourceCode, bool useBytecode = false);
 };
 
 #endif // CC_LANGUAGE_H
