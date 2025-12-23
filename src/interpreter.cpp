@@ -66,8 +66,13 @@ void Interpreter::executeStatement(const std::shared_ptr<ASTNode>& node) {
         executeFunctionDeclaration(funcDeclNode);
     }
     else if (auto returnNode = std::dynamic_pointer_cast<ReturnNode>(node)) {
-        // 返回语句应该在函数内部执行，这里直接求值并存储结果
-        lastResult = executeReturn(returnNode);
+        // 返回语句应该在函数内部执行
+        if (!inFunction) {
+            throw CC_Exception::RuntimeError("返回语句只能在函数内部使用");
+        }
+        // 执行返回语句，这会抛出ReturnException
+        executeReturn(returnNode);
+        // 这行代码永远不会执行，因为executeReturn会抛出异常
     }
     else if (auto programNode = std::dynamic_pointer_cast<ProgramNode>(node)) {
         executeProgram(programNode);
@@ -402,13 +407,31 @@ void Interpreter::executeFunctionDeclaration(const std::shared_ptr<FunctionDecla
     setFunction(node->name, funcInfo);
 }
 
+// 自定义异常用于函数返回
+class ReturnException : public std::exception {
+private:
+    VariableValue returnValue;
+    
+public:
+    ReturnException(const VariableValue& value) : returnValue(value) {}
+    
+    const VariableValue& getReturnValue() const {
+        return returnValue;
+    }
+    
+    const char* what() const noexcept override {
+        return "Function return";
+    }
+};
+
 // 执行返回语句
 VariableValue Interpreter::executeReturn(const std::shared_ptr<ReturnNode>& node) {
     if (node->value) {
-        return evaluate(node->value);
+        VariableValue value = evaluate(node->value);
+        throw ReturnException(value);
     }
     // 如果没有返回值，返回未定义值
-    return VariableValue();
+    throw ReturnException(VariableValue());
 }
 
 // 执行函数调用
@@ -431,30 +454,100 @@ VariableValue Interpreter::executeFunctionCall(const std::shared_ptr<FunctionCal
     
     // 保存当前变量状态（用于恢复）
     std::map<std::string, VariableValue> savedVariables = variables;
+    bool savedInFunction = inFunction;
     
     try {
+        // 设置函数执行标志
+        inFunction = true;
+        
         // 清空当前作用域，为函数参数创建新作用域
         variables.clear();
         
-        // 计算参数值并设置到函数作用域中
+        // 计算参数值并设置到函数作用域中，同时检查参数类型
         for (size_t i = 0; i < node->arguments.size(); i++) {
             VariableValue argValue = evaluate(node->arguments[i]);
+            std::string paramType = funcInfo.parameters[i].first;
             std::string paramName = funcInfo.parameters[i].second;
+            
+            // 检查参数类型是否匹配
+            bool typeMatch = false;
+            if (paramType == "整数" || paramType == "小数") {
+                typeMatch = argValue.isNumber();
+            } else if (paramType == "字符串") {
+                typeMatch = argValue.isString();
+            } else if (paramType == "布尔") {
+                typeMatch = argValue.isBool();
+            } else {
+                // 未知参数类型，不进行类型检查
+                typeMatch = true;
+            }
+            
+            if (!typeMatch) {
+                throw TypeError("函数 " + node->name + " 的参数 " + paramName + 
+                              " 期望类型 " + paramType + "，但提供了类型 " + 
+                              (argValue.isNumber() ? "数值" : 
+                               argValue.isString() ? "字符串" : 
+                               argValue.isBool() ? "布尔" : "未知"));
+            }
+            
             setVariable(paramName, argValue);
         }
         
         // 执行函数体
         executeProgram(funcInfo.body);
         
-        // 恢复之前的变量状态
+        // 恢复之前的变量状态和标志
         variables = savedVariables;
+        inFunction = savedInFunction;
         
-        // 返回最后一个表达式的结果（如果有）
-        return lastResult;
+        // 如果函数没有返回语句，根据返回类型返回默认值
+        if (funcInfo.returnType == "整数" || funcInfo.returnType == "小数") {
+            return VariableValue(0.0);
+        } else if (funcInfo.returnType == "字符串") {
+            return VariableValue("");
+        } else if (funcInfo.returnType == "布尔") {
+            return VariableValue(false);
+        } else if (funcInfo.returnType == "空") {
+            // 返回类型为"空"，返回一个特殊的空值
+            return VariableValue(); // UNDEFINED类型
+        } else {
+            // 无返回类型或未知类型，返回未定义值
+            return VariableValue();
+        }
+    }
+    catch (const ReturnException& e) {
+        // 捕获返回异常，检查返回值类型是否匹配
+        VariableValue returnValue = e.getReturnValue();
+        
+        // 检查返回值类型是否与函数声明的返回类型匹配
+        if (!funcInfo.returnType.empty() && funcInfo.returnType != "空") {
+            bool typeMatch = false;
+            if (funcInfo.returnType == "整数" || funcInfo.returnType == "小数") {
+                typeMatch = returnValue.isNumber();
+            } else if (funcInfo.returnType == "字符串") {
+                typeMatch = returnValue.isString();
+            } else if (funcInfo.returnType == "布尔") {
+                typeMatch = returnValue.isBool();
+            }
+            
+            if (!typeMatch && !returnValue.isUndefined()) {
+                throw TypeError("函数 " + node->name + " 期望返回类型 " + funcInfo.returnType + 
+                              "，但实际返回了类型 " + 
+                              (returnValue.isNumber() ? "数值" : 
+                               returnValue.isString() ? "字符串" : 
+                               returnValue.isBool() ? "布尔" : "未知"));
+            }
+        }
+        
+        // 恢复变量状态和标志，然后返回函数值
+        variables = savedVariables;
+        inFunction = savedInFunction;
+        return returnValue;
     }
     catch (...) {
-        // 发生异常时恢复变量状态
+        // 发生其他异常时恢复变量状态和标志
         variables = savedVariables;
+        inFunction = savedInFunction;
         throw;
     }
 }

@@ -106,10 +106,13 @@ private:
     
     // 最后一个表达式的结果
     VariableValue lastResult;
+    
+    // 是否在函数内部执行
+    bool inFunction;
 
 public:
     // 构造函数
-    Interpreter() : lastResult(VariableValue()) {}
+    Interpreter() : lastResult(VariableValue()), inFunction(false) {}
     
     // 执行AST节点
     void execute(const std::shared_ptr<ASTNode>& node);
