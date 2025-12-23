@@ -9,6 +9,30 @@
 #include <vector>
 #include <variant>
 
+// 前向声明
+class VariableValue;
+
+// 作用域类
+class Scope {
+private:
+    std::map<std::string, VariableValue> variables;
+    Scope* parent;
+    
+public:
+    Scope(Scope* p = nullptr) : parent(p) {}
+    
+    VariableValue getVariable(const std::string& name);
+    
+    void setVariable(const std::string& name, const VariableValue& value);
+    
+    // 声明变量（总是在当前作用域中创建，即使外层作用域中有同名变量）
+    void declareVariable(const std::string& name, const VariableValue& value);
+    
+    bool hasVariable(const std::string& name) const;
+    
+    void clear();
+};
+
 // 统一的变量值类型
 class VariableValue {
 public:
@@ -98,8 +122,8 @@ struct FunctionInfo {
 // 解释器
 class Interpreter {
 private:
-    // 统一的变量存储空间
-    std::map<std::string, VariableValue> variables;
+    // 作用域栈
+    std::vector<std::shared_ptr<Scope>> scopeStack;
     
     // 函数存储空间
     std::map<std::string, FunctionInfo> functions;
@@ -112,7 +136,10 @@ private:
 
 public:
     // 构造函数
-    Interpreter() : lastResult(VariableValue()), inFunction(false) {}
+    Interpreter() : lastResult(VariableValue()), inFunction(false) {
+        // 创建全局作用域
+        pushScope();
+    }
     
     // 执行AST节点
     void execute(const std::shared_ptr<ASTNode>& node);
@@ -124,6 +151,11 @@ public:
     VariableValue getLastResult() const { return lastResult; }
 
 private:
+    // 作用域管理
+    void pushScope();
+    void popScope();
+    std::shared_ptr<Scope> currentScope() const;
+    
     // 执行语句
     void executeStatement(const std::shared_ptr<ASTNode>& node);
 

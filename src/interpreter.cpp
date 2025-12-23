@@ -5,23 +5,82 @@
 
 using namespace CC_Exception;
 
+// Scope类方法实现
+VariableValue Scope::getVariable(const std::string& name) {
+    auto it = variables.find(name);
+    if (it != variables.end()) return it->second;
+    if (parent) return parent->getVariable(name);
+    throw CC_Exception::UndefinedVariableError(name);
+}
+
+void Scope::setVariable(const std::string& name, const VariableValue& value) {
+    // 首先检查变量是否在当前作用域中
+    if (variables.find(name) != variables.end()) {
+        // 在当前作用域中更新变量
+        variables[name] = value;
+    } else if (parent && parent->hasVariable(name)) {
+        // 变量在外层作用域中存在，在外层作用域中更新它
+        parent->setVariable(name, value);
+    } else {
+        // 变量不存在于任何作用域中，在当前作用域中创建它
+        variables[name] = value;
+    }
+}
+
+void Scope::declareVariable(const std::string& name, const VariableValue& value) {
+    // 变量声明总是在当前作用域中创建新变量
+    variables[name] = value;
+}
+
+bool Scope::hasVariable(const std::string& name) const {
+    if (variables.find(name) != variables.end()) return true;
+    if (parent) return parent->hasVariable(name);
+    return false;
+}
+
+void Scope::clear() {
+    variables.clear();
+}
+
+// 作用域管理方法
+void Interpreter::pushScope() {
+    if (scopeStack.empty()) {
+        // 第一个作用域没有父作用域
+        scopeStack.push_back(std::make_shared<Scope>(nullptr));
+    } else {
+        // 新作用域的父作用域是当前作用域
+        scopeStack.push_back(std::make_shared<Scope>(currentScope().get()));
+    }
+}
+
+void Interpreter::popScope() {
+    if (scopeStack.size() > 1) {
+        scopeStack.pop_back();
+    } else {
+        throw RuntimeError("不能弹出全局作用域");
+    }
+}
+
+std::shared_ptr<Scope> Interpreter::currentScope() const {
+    if (scopeStack.empty()) {
+        throw RuntimeError("作用域栈为空");
+    }
+    return scopeStack.back();
+}
+
 // 辅助函数：获取变量值
 VariableValue Interpreter::getVariable(const std::string& name) const {
-    auto it = variables.find(name);
-    if (it != variables.end()) {
-        return it->second;
-    }
-    throw UndefinedVariableError(name);
+    return currentScope()->getVariable(name);
 }
 
 // 辅助函数：设置变量值
 void Interpreter::setVariable(const std::string& name, const VariableValue& value) {
-    variables[name] = value;
+    currentScope()->setVariable(name, value);
 }
 
 // 辅助函数：检查变量是否存在
 bool Interpreter::hasVariable(const std::string& name) const {
-    return variables.find(name) != variables.end();
+    return currentScope()->hasVariable(name);
 }
 
 // 执行AST节点
@@ -99,21 +158,25 @@ void Interpreter::executePrint(const std::shared_ptr<PrintNode>& node) {
 
 // 执行变量声明
 void Interpreter::executeVariableDeclaration(const std::shared_ptr<VariableDeclarationNode>& node) {
+    VariableValue value;
+    
     if (node->value) {
-        VariableValue value = evaluate(node->value);
-        setVariable(node->name, value);
+        value = evaluate(node->value);
     } else {
         // 根据类型设置默认值
         if (node->type == "整数" || node->type == "小数") {
-            setVariable(node->name, VariableValue(0.0));
+            value = VariableValue(0.0);
         }
         else if (node->type == "字符串") {
-            setVariable(node->name, VariableValue(""));
+            value = VariableValue("");
         }
         else if (node->type == "布尔") {
-            setVariable(node->name, VariableValue(false));
+            value = VariableValue(false);
         }
     }
+    
+    // 变量声明总是在当前作用域中创建新变量
+    currentScope()->declareVariable(node->name, value);
 }
 
 // 执行赋值语句
@@ -136,10 +199,16 @@ void Interpreter::executeIf(const std::shared_ptr<IfNode>& node) {
     }
     
     if (conditionResult) {
+        // 为if分支创建新的作用域
+        pushScope();
         execute(node->ifBranch);
+        popScope();
     }
     else if (node->elseBranch) {
+        // 为else分支创建新的作用域
+        pushScope();
         execute(node->elseBranch);
+        popScope();
     }
 }
 
@@ -161,44 +230,62 @@ void Interpreter::executeWhileLoop(const std::shared_ptr<WhileLoopNode>& node) {
             break;
         }
         
+        // 为每次循环迭代创建新的作用域
+        pushScope();
         executeProgram(node->loopBody);
+        popScope();
     }
 }
 
 // 执行for循环
 void Interpreter::executeForLoop(const std::shared_ptr<ForLoopNode>& node) {
-    // 执行初始化
-    if (node->initialization) {
-        executeStatement(node->initialization);
-    }
+    // 为for循环创建新的作用域
+    pushScope();
     
-    // 执行循环
-    while (true) {
-        // 检查条件
-        if (node->condition) {
-            VariableValue conditionValue = evaluate(node->condition);
-            bool conditionResult = false;
-            
-            if (conditionValue.isBool()) {
-                conditionResult = conditionValue.getBool();
-            } else if (conditionValue.isNumber()) {
-                conditionResult = conditionValue.getNumber() != 0;
-            } else {
-                throw TypeError("循环条件必须是布尔或数值类型");
+    try {
+        // 执行初始化
+        if (node->initialization) {
+            executeStatement(node->initialization);
+        }
+        
+        // 执行循环
+        while (true) {
+            // 检查条件
+            if (node->condition) {
+                VariableValue conditionValue = evaluate(node->condition);
+                bool conditionResult = false;
+                
+                if (conditionValue.isBool()) {
+                    conditionResult = conditionValue.getBool();
+                } else if (conditionValue.isNumber()) {
+                    conditionResult = conditionValue.getNumber() != 0;
+                } else {
+                    throw TypeError("循环条件必须是布尔或数值类型");
+                }
+                
+                if (!conditionResult) {
+                    break;
+                }
             }
             
-            if (!conditionResult) {
-                break;
+            // 为每次循环迭代创建新的作用域
+            pushScope();
+            executeProgram(node->loopBody);
+            popScope();
+            
+            // 执行递增
+            if (node->increment) {
+                executeStatement(node->increment);
             }
         }
         
-        // 执行循环体
-        executeProgram(node->loopBody);
-        
-        // 执行递增
-        if (node->increment) {
-            executeStatement(node->increment);
-        }
+        // 弹出for循环作用域
+        popScope();
+    }
+    catch (...) {
+        // 发生异常时确保弹出作用域
+        popScope();
+        throw;
     }
 }
 
@@ -469,16 +556,15 @@ VariableValue Interpreter::executeFunctionCall(const std::shared_ptr<FunctionCal
                           std::to_string(node->arguments.size()) + " 个");
     }
     
-    // 保存当前变量状态（用于恢复）
-    std::map<std::string, VariableValue> savedVariables = variables;
+    // 保存当前状态
     bool savedInFunction = inFunction;
     
     try {
         // 设置函数执行标志
         inFunction = true;
         
-        // 清空当前作用域，为函数参数创建新作用域
-        variables.clear();
+        // 为函数创建新的作用域
+        pushScope();
         
         // 计算参数值并设置到函数作用域中，同时检查参数类型
         for (size_t i = 0; i < node->arguments.size(); i++) {
@@ -513,8 +599,10 @@ VariableValue Interpreter::executeFunctionCall(const std::shared_ptr<FunctionCal
         // 执行函数体
         executeProgram(funcInfo.body);
         
-        // 恢复之前的变量状态和标志
-        variables = savedVariables;
+        // 弹出函数作用域
+        popScope();
+        
+        // 恢复标志
         inFunction = savedInFunction;
         
         // 如果函数没有返回语句，根据返回类型返回默认值
@@ -556,14 +644,14 @@ VariableValue Interpreter::executeFunctionCall(const std::shared_ptr<FunctionCal
             }
         }
         
-        // 恢复变量状态和标志，然后返回函数值
-        variables = savedVariables;
+        // 弹出函数作用域并恢复标志
+        popScope();
         inFunction = savedInFunction;
         return returnValue;
     }
     catch (...) {
-        // 发生其他异常时恢复变量状态和标志
-        variables = savedVariables;
+        // 发生其他异常时弹出函数作用域并恢复标志
+        popScope();
         inFunction = savedInFunction;
         throw;
     }
