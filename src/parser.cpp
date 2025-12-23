@@ -478,6 +478,15 @@ std::shared_ptr<ASTNode> Parser::parsePrimaryExpression() {
         getNextToken();
         return node;
     }
+    else if (matchKeyword("真") || matchKeyword("假")) {
+        // 布尔字面量：真 -> true, 假 -> false
+        int line = currentToken.line;
+        int column = currentToken.column;
+        bool boolValue = (currentToken.value == "真");
+        auto node = std::make_shared<BoolNode>(boolValue, line, column);
+        getNextToken();
+        return node;
+    }
     else if (match(Lexer::TokenType::IDENTIFIER) || match(Lexer::TokenType::KEYWORD)) {
         // 保存标识符或关键字信息
         std::string name = currentToken.value;
@@ -507,15 +516,6 @@ std::shared_ptr<ASTNode> Parser::parsePrimaryExpression() {
             // 普通标识符或关键字
             return std::make_shared<IdentifierNode>(name, line, column);
         }
-    }
-    else if (matchKeyword("真") || matchKeyword("假")) {
-        // 布尔字面量：真 -> true, 假 -> false
-        int line = currentToken.line;
-        int column = currentToken.column;
-        bool boolValue = (currentToken.value == "真");
-        auto node = std::make_shared<BoolNode>(boolValue, line, column);
-        getNextToken();
-        return node;
     }
     else if (matchSeparator("(")) {
         getNextToken();
