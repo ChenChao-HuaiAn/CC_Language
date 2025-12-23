@@ -1,0 +1,30 @@
+{
+  "name": "cc-language-support",
+  "displayName": "CC Language Support",
+  "description": "CC语言语法高亮和代码补全支持",
+  "version": "1.0.0",
+  "publisher": "cc-language",
+  "engines": {
+    "vscode": "^1.60.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "activationEvents": [
+    "onLanguage:cc"
+  ],
+  "main": "./cc-completion.js",
+  "contributes": {
+    "languages": [{
+      "id": "cc",
+      "aliases": ["CC Language", "cc"],
+      "extensions": [".cc"],
+      "configuration": "./language-configuration.json"
+    }],
+    "grammars": [{
+      "language": "cc",
+      "scopeName": "source.cc",
+      "path": "./cc-language.tmLanguage.json"
+    }]
+  }
+}

@@ -37,112 +37,70 @@ else()
     message(STATUS "Compile-time debugging disabled (use -DCC_DEBUG=ON to enable)")
 endif()
 
-# 添加测试可执行文件
-add_executable(test_jit
-    tests/test_jit_basic.cpp
+# 添加REPL交互式环境
+add_executable(cc_repl
+    src/repl.cpp
+    src/lexer.cpp
+    src/parser.cpp
+    src/ast.cpp
+    src/interpreter.cpp
+    src/debug.cpp
     src/bytecode.cpp
     src/bytecode_vm.cpp
     src/jit_compiler.cpp
-    src/ast.cpp
-    src/lexer.cpp
-    src/parser.cpp
-    src/interpreter.cpp
-    src/debug.cpp
     src/cc_language.cpp
 )
 
 # 包含头文件目录
-target_include_directories(test_jit PRIVATE src)
+target_include_directories(cc_repl PRIVATE src)
 
 # 添加编译定义
 if(CC_DEBUG)
-    target_compile_definitions(test_jit PRIVATE CC_DEBUG)
+    target_compile_definitions(cc_repl PRIVATE CC_DEBUG)
 endif()
 
-# 添加JIT调试测试
-add_executable(test_jit_debug
-    test_jit_debug.cpp
+# 添加调试器控制台
+add_executable(cc_debugger
+    src/debugger_console.cpp
+    src/debugger.h
+    src/lexer.cpp
+    src/parser.cpp
+    src/ast.cpp
+    src/interpreter.cpp
+    src/debug.cpp
     src/bytecode.cpp
     src/bytecode_vm.cpp
     src/jit_compiler.cpp
-    src/ast.cpp
-    src/lexer.cpp
-    src/parser.cpp
-    src/interpreter.cpp
-    src/debug.cpp
     src/cc_language.cpp
 )
 
 # 包含头文件目录
-target_include_directories(test_jit_debug PRIVATE src)
+target_include_directories(cc_debugger PRIVATE src)
 
 # 添加编译定义
 if(CC_DEBUG)
-    target_compile_definitions(test_jit_debug PRIVATE CC_DEBUG)
+    target_compile_definitions(cc_debugger PRIVATE CC_DEBUG)
 endif()
 
-# 添加JIT基本测试
-add_executable(test_jit_basic
-    test_jit_basic.cpp
+# 添加单元测试框架
+add_executable(cc_tests
+    tests/test_runner.cpp
+    tests/test_framework.h
+    src/lexer.cpp
+    src/parser.cpp
+    src/ast.cpp
+    src/interpreter.cpp
+    src/debug.cpp
     src/bytecode.cpp
     src/bytecode_vm.cpp
     src/jit_compiler.cpp
-    src/ast.cpp
-    src/lexer.cpp
-    src/parser.cpp
-    src/interpreter.cpp
-    src/debug.cpp
     src/cc_language.cpp
 )
 
 # 包含头文件目录
-target_include_directories(test_jit_basic PRIVATE src)
+target_include_directories(cc_tests PRIVATE src tests)
 
 # 添加编译定义
 if(CC_DEBUG)
-    target_compile_definitions(test_jit_basic PRIVATE CC_DEBUG)
-endif()
-
-# 添加JIT执行测试
-add_executable(test_jit_execute
-    test_jit_execute.cpp
-    src/bytecode.cpp
-    src/bytecode_vm.cpp
-    src/jit_compiler.cpp
-    src/ast.cpp
-    src/lexer.cpp
-    src/parser.cpp
-    src/interpreter.cpp
-    src/debug.cpp
-    src/cc_language.cpp
-)
-
-# 包含头文件目录
-target_include_directories(test_jit_execute PRIVATE src)
-
-# 添加编译定义
-if(CC_DEBUG)
-    target_compile_definitions(test_jit_execute PRIVATE CC_DEBUG)
-endif()
-
-# 添加JIT比较运算测试
-add_executable(test_jit_comparison
-    test_jit_comparison.cpp
-    src/bytecode.cpp
-    src/bytecode_vm.cpp
-    src/jit_compiler.cpp
-    src/ast.cpp
-    src/lexer.cpp
-    src/parser.cpp
-    src/interpreter.cpp
-    src/debug.cpp
-    src/cc_language.cpp
-)
-
-# 包含头文件目录
-target_include_directories(test_jit_comparison PRIVATE src)
-
-# 添加编译定义
-if(CC_DEBUG)
-    target_compile_definitions(test_jit_comparison PRIVATE CC_DEBUG)
+    target_compile_definitions(cc_tests PRIVATE CC_DEBUG)
 endif()
