@@ -2,6 +2,7 @@
 #include "lexer.h"
 #include "parser.h"
 #include "interpreter.h"
+#include "debug.h"
 #include <iostream>
 
 // 运行CC语言程序
@@ -11,9 +12,10 @@ void CC_Language::run(const std::string& sourceCode) {
         Parser parser(lexer);
         auto ast = parser.parseProgram();
         
-        std::cout << "Parse successful! AST:" << std::endl;
-        ast->print(0);
-        std::cout << std::endl << "Execution result:" << std::endl;
+        // 使用调试宏控制输出
+        DEBUG_PARSE_SUCCESS();
+        DEBUG_AST_PRINT(ast);
+        DEBUG_EXECUTION_RESULT();
         
         Interpreter interpreter;
         interpreter.executeProgram(ast);

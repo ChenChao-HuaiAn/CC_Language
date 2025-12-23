@@ -1,4 +1,5 @@
 #include "parser.h"
+#include "debug.h"
 #include <stdexcept>
 #include <iostream>
 
@@ -43,9 +44,9 @@ void Parser::expectKeyword(const std::string& keyword) {
 // 期望分隔符
 void Parser::expectSeparator(const std::string& separator) {
     // 调试：打印当前令牌
-    std::cout << "DEBUG expectSeparator: expecting '" << separator 
+    DEBUG_LOG("expectSeparator: expecting '" << separator 
               << "', currentToken.value = '" << currentToken.value 
-              << "', currentToken.type = " << (int)currentToken.type << std::endl;
+              << "', currentToken.type = " << (int)currentToken.type);
     
     if (!matchSeparator(separator)) {
         throw std::runtime_error("Expected separator: " + separator);
@@ -117,20 +118,20 @@ std::shared_ptr<ASTNode> Parser::parseStatement() {
         bool isFunctionCall = (nextToken.type == Lexer::SEPARATOR && nextToken.value == "(");
         
         // 调试：打印检查结果
-        std::cout << "DEBUG parseStatement: identifierName = '" << identifierName 
+        DEBUG_LOG("parseStatement: identifierName = '" << identifierName 
                   << "', isFunctionCall = " << (isFunctionCall ? "true" : "false") 
                   << ", currentToken = '" << currentToken.value 
                   << "', type = " << (int)currentToken.type 
                   << ", nextToken = '" << nextToken.value 
-                  << "', nextToken.type = " << (int)nextToken.type << std::endl;
+                  << "', nextToken.type = " << (int)nextToken.type);
         
         if (isFunctionCall) {
             // 这是一个函数调用表达式语句
             // 直接调用parsePrimaryExpression，它会处理函数调用
             auto expr = parsePrimaryExpression();
             // 调试：在expectSeparator之前打印当前令牌
-            std::cout << "DEBUG parseStatement: before expectSeparator(';'), currentToken = '" 
-                      << currentToken.value << "', type = " << (int)currentToken.type << std::endl;
+            DEBUG_LOG("parseStatement: before expectSeparator(';'), currentToken = '" 
+                      << currentToken.value << "', type = " << (int)currentToken.type);
             expectSeparator(";");
             return expr;
         } else {
@@ -172,8 +173,8 @@ std::shared_ptr<ASTNode> Parser::parsePrintStatement() {
     }
     
     // 调试：打印当前令牌
-    std::cout << "DEBUG parsePrintStatement: before expectSeparator(';'), currentToken = " 
-              << currentToken.value << ", type = " << (int)currentToken.type << std::endl;
+    DEBUG_LOG("parsePrintStatement: before expectSeparator(';'), currentToken = " 
+              << currentToken.value << ", type = " << (int)currentToken.type);
     
     expectSeparator(";");
     return std::make_shared<PrintNode>(expression, line, column);
@@ -494,25 +495,25 @@ std::shared_ptr<ASTNode> Parser::parsePrimaryExpression() {
         int column = currentToken.column;
         
         // 调试：打印标识符信息
-        std::cout << "DEBUG parsePrimaryExpression: identifier name = '" << name 
+        DEBUG_LOG("parsePrimaryExpression: identifier name = '" << name 
                   << "', currentToken = '" << currentToken.value 
-                  << "', type = " << (int)currentToken.type << std::endl;
+                  << "', type = " << (int)currentToken.type);
         
         getNextToken();
         
         // 调试：在getNextToken之后打印当前令牌
-        std::cout << "DEBUG parsePrimaryExpression: after getNextToken, currentToken = '" 
-                  << currentToken.value << "', type = " << (int)currentToken.type << std::endl;
+        DEBUG_LOG("parsePrimaryExpression: after getNextToken, currentToken = '" 
+                  << currentToken.value << "', type = " << (int)currentToken.type);
         
         // 检查是否是函数调用（标识符或关键字后跟左括号）
         if (matchSeparator("(")) {
             // 调试：匹配到左括号
-            std::cout << "DEBUG parsePrimaryExpression: matchSeparator('(') returned true" << std::endl;
+            DEBUG_LOG("parsePrimaryExpression: matchSeparator('(') returned true");
             // 这是一个函数调用
             return parseFunctionCall(name);
         } else {
             // 调试：没有匹配到左括号
-            std::cout << "DEBUG parsePrimaryExpression: matchSeparator('(') returned false" << std::endl;
+            DEBUG_LOG("parsePrimaryExpression: matchSeparator('(') returned false");
             // 普通标识符或关键字
             return std::make_shared<IdentifierNode>(name, line, column);
         }
@@ -640,14 +641,14 @@ std::shared_ptr<ASTNode> Parser::parseFunctionCall(const std::string& functionNa
     }
     
     // 调试：在expectSeparator(")")之前打印当前令牌
-    std::cout << "DEBUG parseFunctionCall: before expectSeparator(')'), currentToken = " 
-              << currentToken.value << ", type = " << (int)currentToken.type << std::endl;
+    DEBUG_LOG("parseFunctionCall: before expectSeparator(')'), currentToken = " 
+              << currentToken.value << ", type = " << (int)currentToken.type);
     
     expectSeparator(")");
     
     // 调试：在expectSeparator(")")之后打印当前令牌
-    std::cout << "DEBUG parseFunctionCall: after expectSeparator(')'), currentToken = " 
-              << currentToken.value << ", type = " << (int)currentToken.type << std::endl;
+    DEBUG_LOG("parseFunctionCall: after expectSeparator(')'), currentToken = " 
+              << currentToken.value << ", type = " << (int)currentToken.type);
     
     return std::make_shared<FunctionCallNode>(functionName, arguments, line, column);
 }

@@ -6,7 +6,9 @@
 #include <iostream>
 #include <fstream>
 #include <string>
+#include <cstring>  // 用于strcmp
 #include "cc_language.h"
+#include "debug.h"
 
 // 修改main函数中的编码设置
 int main(int argc, char* argv[]) {
@@ -17,10 +19,29 @@ int main(int argc, char* argv[]) {
     SetConsoleCP(65001);
 #endif
 
-    // 检查是否有命令行参数（文件名）
-    if (argc > 1) {
+    // 检查命令行参数
+    bool debugMode = false;
+    std::string filename;
+    
+    for (int i = 1; i < argc; i++) {
+        if (strcmp(argv[i], "--debug") == 0 || strcmp(argv[i], "-d") == 0) {
+            debugMode = true;
+        } else if (filename.empty()) {
+            filename = argv[i];
+        }
+    }
+    
+    // 设置调试模式
+    if (debugMode) {
+        CC_Debug::setDebugEnabled(true);
+        std::cout << "========== CC_Language 中文编程语言 (调试模式已启用) ==========" << std::endl;
+    } else {
+        std::cout << "========== CC_Language 中文编程语言 ==========" << std::endl;
+    }
+    
+    // 检查是否有文件名参数
+    if (!filename.empty()) {
         // 从文件读取源代码
-        std::string filename = argv[1];
         std::ifstream file(filename);
         if (!file.is_open()) {
             std::cerr << "Error: Cannot open file " << filename << std::endl;
@@ -31,7 +52,6 @@ int main(int argc, char* argv[]) {
                                std::istreambuf_iterator<char>());
         file.close();
         
-        std::cout << "========== CC_Language 中文编程语言 ==========" << std::endl;
         std::cout << "Running file: " << filename << std::endl;
         std::cout << "Source code:" << std::endl;
         std::cout << sourceCode << std::endl;
