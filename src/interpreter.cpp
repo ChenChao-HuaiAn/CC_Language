@@ -162,6 +162,14 @@ void Interpreter::executeVariableDeclaration(const std::shared_ptr<VariableDecla
     
     if (node->value) {
         value = evaluate(node->value);
+        
+        // 类型推断：如果类型为"推断"，根据初始值推断类型
+        if (node->type == "推断") {
+            // 根据值的类型推断变量类型
+            // 变量声明总是在当前作用域中创建新变量
+            currentScope()->declareVariable(node->name, value);
+            return;
+        }
     } else {
         // 根据类型设置默认值
         if (node->type == "整数" || node->type == "小数") {
@@ -172,6 +180,13 @@ void Interpreter::executeVariableDeclaration(const std::shared_ptr<VariableDecla
         }
         else if (node->type == "布尔") {
             value = VariableValue(false);
+        }
+        else if (node->type == "数组") {
+            value = VariableValue(std::vector<VariableValue>());
+        }
+        else if (node->type == "推断") {
+            // 类型推断但没有初始值，设置为未定义
+            value = VariableValue();
         }
     }
     
@@ -306,6 +321,14 @@ VariableValue Interpreter::evaluate(const std::shared_ptr<ASTNode>& node) {
     else if (auto funcCallNode = std::dynamic_pointer_cast<FunctionCallNode>(node)) {
         return executeFunctionCall(funcCallNode);
     }
+    else if (auto arrayLiteralNode = std::dynamic_pointer_cast<ArrayLiteralNode>(node)) {
+        // 处理数组字面量
+        std::vector<VariableValue> arrayElements;
+        for (const auto& elementNode : arrayLiteralNode->elements) {
+            arrayElements.push_back(evaluate(elementNode));
+        }
+        return VariableValue(arrayElements);
+    }
     else if (auto binOpNode = std::dynamic_pointer_cast<BinaryOperationNode>(node)) {
         // 处理逻辑运算符（短路求值）
         if (binOpNode->op == "与" || binOpNode->op == "或") {
@@ -394,22 +417,30 @@ VariableValue Interpreter::evaluate(const std::shared_ptr<ASTNode>& node) {
                     return VariableValue(leftValue.getNumber() + rightValue.getNumber());
                 } else if (leftValue.isString() || rightValue.isString()) {
                     return VariableValue(leftValue.toString() + rightValue.toString());
+                } else {
+                    throw TypeError("加法运算符的操作数必须是数值或字符串类型");
                 }
             }
             if (binOpNode->op == "-") {
                 if (leftValue.isNumber() && rightValue.isNumber()) {
                     return VariableValue(leftValue.getNumber() - rightValue.getNumber());
+                } else {
+                    throw TypeError("减法运算符的操作数必须是数值类型");
                 }
             }
             if (binOpNode->op == "*") {
                 if (leftValue.isNumber() && rightValue.isNumber()) {
                     return VariableValue(leftValue.getNumber() * rightValue.getNumber());
+                } else {
+                    throw TypeError("乘法运算符的操作数必须是数值类型");
                 }
             }
             if (binOpNode->op == "/") {
                 if (leftValue.isNumber() && rightValue.isNumber()) {
                     double right = rightValue.getNumber();
                     return VariableValue(right != 0 ? leftValue.getNumber() / right : 0);
+                } else {
+                    throw TypeError("除法运算符的操作数必须是数值类型");
                 }
             }
             
@@ -417,21 +448,29 @@ VariableValue Interpreter::evaluate(const std::shared_ptr<ASTNode>& node) {
             if (binOpNode->op == ">") {
                 if (leftValue.isNumber() && rightValue.isNumber()) {
                     return VariableValue(leftValue.getNumber() > rightValue.getNumber());
+                } else {
+                    throw TypeError("大于运算符的操作数必须是数值类型");
                 }
             }
             if (binOpNode->op == "<") {
                 if (leftValue.isNumber() && rightValue.isNumber()) {
                     return VariableValue(leftValue.getNumber() < rightValue.getNumber());
+                } else {
+                    throw TypeError("小于运算符的操作数必须是数值类型");
                 }
             }
             if (binOpNode->op == ">=") {
                 if (leftValue.isNumber() && rightValue.isNumber()) {
                     return VariableValue(leftValue.getNumber() >= rightValue.getNumber());
+                } else {
+                    throw TypeError("大于等于运算符的操作数必须是数值类型");
                 }
             }
             if (binOpNode->op == "<=") {
                 if (leftValue.isNumber() && rightValue.isNumber()) {
                     return VariableValue(leftValue.getNumber() <= rightValue.getNumber());
+                } else {
+                    throw TypeError("小于等于运算符的操作数必须是数值类型");
                 }
             }
             if (binOpNode->op == "==") {

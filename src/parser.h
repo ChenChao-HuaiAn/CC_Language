@@ -100,6 +100,9 @@ private:
     // 解析基本表达式（数字、字符串、标识符、括号表达式、函数调用）
     std::shared_ptr<ASTNode> parsePrimaryExpression();
 
+    // 解析数组字面量
+    std::shared_ptr<ASTNode> parseArrayLiteral();
+
     // 解析函数调用
     std::shared_ptr<ASTNode> parseFunctionCall(const std::string& functionName);
 

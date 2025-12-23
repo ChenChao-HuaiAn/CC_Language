@@ -153,3 +153,13 @@ void ReturnNode::print(int indent) const {
         std::cout << std::string(indent + 2, ' ') << "(void)" << std::endl;
     }
 }
+
+// 数组字面量节点打印
+void ArrayLiteralNode::print(int indent) const {
+    std::cout << std::string(indent, ' ') << "ArrayLiteral [line:" << location.line << ", col:" << location.column << "]:" << std::endl;
+    for (size_t i = 0; i < elements.size(); i++) {
+        std::cout << std::string(indent + 2, ' ') << "[" << i << "]: ";
+        elements[i]->print(0);
+        std::cout << std::endl;
+    }
+}

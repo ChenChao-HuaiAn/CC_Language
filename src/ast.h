@@ -215,4 +215,15 @@ public:
     void print(int indent) const override;
 };
 
+// 数组字面量节点
+class ArrayLiteralNode : public ASTNode {
+public:
+    std::vector<std::shared_ptr<ASTNode>> elements; // 数组元素列表
+
+    ArrayLiteralNode(const std::vector<std::shared_ptr<ASTNode>>& elems, int line = 0, int col = 0)
+        : ASTNode(line, col), elements(elems) {}
+
+    void print(int indent) const override;
+};
+
 #endif // AST_H

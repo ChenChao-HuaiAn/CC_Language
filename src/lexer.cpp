@@ -31,11 +31,13 @@ Lexer::Lexer(const std::string& input) : source(input), position(0), line(1) {
         {"小数", "float"},
         {"字符串", "string"},
         {"布尔", "bool"},
+        {"数组", "array"},
         {"列表", "list"},
         {"长度", "len"},
         {"中断", "break"},
         {"继续", "continue"},
-        {"主程序", "main"}
+        {"主程序", "main"},
+        {"变量", "var"}  // 添加变量关键字用于类型推断
     };
     
     if (!source.empty()) {

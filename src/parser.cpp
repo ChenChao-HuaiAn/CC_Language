@@ -76,12 +76,18 @@ std::shared_ptr<ProgramNode> Parser::parseProgram() {
 
 // 解析语句
 std::shared_ptr<ASTNode> Parser::parseStatement() {
+    // 调试：打印当前令牌
+    DEBUG_LOG("parseStatement: currentToken = '" << currentToken.value 
+              << "', type = " << (int)currentToken.type);
+    
     // 打印语句
     if (matchKeyword("打印") || matchKeyword("输出")) {
+        DEBUG_LOG("parseStatement: matched 打印/输出 keyword");
         return parsePrintStatement();
     }
     // 变量声明
-    else if (matchKeyword("整数") || matchKeyword("小数") || matchKeyword("字符串") || matchKeyword("布尔")) {
+    else if (matchKeyword("整数") || matchKeyword("小数") || matchKeyword("字符串") || matchKeyword("布尔") || matchKeyword("数组") || matchKeyword("变量")) {
+        DEBUG_LOG("parseStatement: matched variable declaration keyword: " << currentToken.value);
         return parseVariableDeclaration();
     }
     // 条件语句
@@ -200,9 +206,19 @@ std::shared_ptr<ASTNode> Parser::parseVariableDeclaration() {
     if (matchOperator("=")) {
         getNextToken();
         value = parseExpression();
+    } else if (type == "变量") {
+        // 使用"变量"关键字必须提供初始值以便进行类型推断
+        throw std::runtime_error("Variable declaration with '变量' keyword must have an initial value for type inference");
     }
     
     expectSeparator(";");
+    
+    // 如果类型是"变量"，我们需要根据初始值推断类型
+    if (type == "变量" && value != nullptr) {
+        // 类型推断：类型设为"推断"，解释器会根据初始值推断实际类型
+        type = "推断";
+    }
+    
     return std::make_shared<VariableDeclarationNode>(type, name, value, line, column);
 }
 
@@ -280,7 +296,7 @@ std::shared_ptr<ASTNode> Parser::parseForLoopStatement() {
     std::shared_ptr<ASTNode> initialization = nullptr;
     if (!matchSeparator(";")) {
         // 检查是否是变量声明
-        if (matchKeyword("整数") || matchKeyword("小数") || matchKeyword("字符串") || matchKeyword("布尔")) {
+        if (matchKeyword("整数") || matchKeyword("小数") || matchKeyword("字符串") || matchKeyword("布尔") || matchKeyword("数组")) {
             // 保存类型关键字的位置
             int varLine = currentToken.line;
             int varColumn = currentToken.column;
@@ -477,7 +493,7 @@ std::shared_ptr<ASTNode> Parser::parseMultiplicativeExpression() {
     return leftNode;
 }
 
-// 解析基本表达式（数字、字符串、标识符、括号表达式、布尔字面量、函数调用）
+// 解析基本表达式（数字、字符串、标识符、括号表达式、布尔字面量、函数调用、数组字面量）
 std::shared_ptr<ASTNode> Parser::parsePrimaryExpression() {
     if (match(Lexer::TokenType::NUMBER)) {
         int line = currentToken.line;
@@ -537,6 +553,10 @@ std::shared_ptr<ASTNode> Parser::parsePrimaryExpression() {
         auto node = parseExpression();
         expectSeparator(")");
         return node;
+    }
+    else if (matchSeparator("[")) {
+        // 数组字面量
+        return parseArrayLiteral();
     }
     else {
         throw std::runtime_error("Expected expression, got: " + currentToken.value);
@@ -687,4 +707,35 @@ std::shared_ptr<ASTNode> Parser::parseMainProgramDeclaration() {
     // 主程序本质上是一个特殊的函数声明，返回类型为"空"，函数名为"主程序"，没有参数
     std::vector<std::shared_ptr<FunctionParameterNode>> parameters; // 空参数列表
     return std::make_shared<FunctionDeclarationNode>("空", "主程序", parameters, body, line, column);
+}
+
+// 解析数组字面量
+std::shared_ptr<ASTNode> Parser::parseArrayLiteral() {
+    // 保存"["的位置
+    int line = currentToken.line;
+    int column = currentToken.column;
+    
+    expectSeparator("[");
+    
+    std::vector<std::shared_ptr<ASTNode>> elements;
+    
+    // 检查数组是否为空
+    if (!matchSeparator("]")) {
+        // 解析第一个元素
+        while (true) {
+            elements.push_back(parseExpression());
+            
+            // 检查是否有更多元素
+            if (matchSeparator(",")) {
+                getNextToken();
+                continue;
+            } else {
+                break;
+            }
+        }
+    }
+    
+    expectSeparator("]");
+    
+    return std::make_shared<ArrayLiteralNode>(elements, line, column);
 }

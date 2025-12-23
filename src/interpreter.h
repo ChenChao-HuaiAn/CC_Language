@@ -56,7 +56,7 @@ public:
     VariableValue(bool b) : type(BOOL), value(b) {}
     VariableValue(const std::vector<VariableValue>& arr) : type(ARRAY), value(arr) {}
 
-    // 获取值的方法
+    // 获取值的方法（严格类型检查，失败时抛出异常）
     double getNumber() const {
         if (type != NUMBER) throw CC_Exception::TypeError("变量不是数值类型");
         return std::get<double>(this->value);
@@ -75,6 +75,81 @@ public:
     std::vector<VariableValue> getArray() const {
         if (type != ARRAY) throw CC_Exception::TypeError("变量不是数组类型");
         return std::get<std::vector<VariableValue>>(this->value);
+    }
+
+    // 安全的类型转换方法（失败时返回默认值）
+    double tryGetNumber(double defaultValue = 0.0) const {
+        if (type == NUMBER) return std::get<double>(this->value);
+        if (type == BOOL) return std::get<bool>(this->value) ? 1.0 : 0.0;
+        if (type == STRING) {
+            try {
+                return std::stod(std::get<std::string>(this->value));
+            } catch (...) {
+                return defaultValue;
+            }
+        }
+        return defaultValue;
+    }
+
+    std::string tryGetString(const std::string& defaultValue = "") const {
+        if (type == STRING) return std::get<std::string>(this->value);
+        if (type == NUMBER) return std::to_string(std::get<double>(this->value));
+        if (type == BOOL) return std::get<bool>(this->value) ? "真" : "假";
+        if (type == ARRAY) {
+            auto arr = std::get<std::vector<VariableValue>>(this->value);
+            std::string result = "[";
+            for (size_t i = 0; i < arr.size(); i++) {
+                result += arr[i].toString();
+                if (i < arr.size() - 1) result += ", ";
+            }
+            result += "]";
+            return result;
+        }
+        return defaultValue;
+    }
+
+    bool tryGetBool(bool defaultValue = false) const {
+        if (type == BOOL) return std::get<bool>(this->value);
+        if (type == NUMBER) return std::get<double>(this->value) != 0;
+        if (type == STRING) {
+            std::string str = std::get<std::string>(this->value);
+            return !str.empty() && str != "0" && str != "假" && str != "false";
+        }
+        return defaultValue;
+    }
+
+    std::vector<VariableValue> tryGetArray(const std::vector<VariableValue>& defaultValue = {}) const {
+        if (type == ARRAY) return std::get<std::vector<VariableValue>>(this->value);
+        return defaultValue;
+    }
+
+    // 类型转换方法（尝试转换，失败时抛出异常）
+    VariableValue convertToNumber() const {
+        if (type == NUMBER) return *this;
+        if (type == BOOL) return VariableValue(std::get<bool>(this->value) ? 1.0 : 0.0);
+        if (type == STRING) {
+            try {
+                return VariableValue(std::stod(std::get<std::string>(this->value)));
+            } catch (...) {
+                throw CC_Exception::TypeError("无法将字符串转换为数值: " + std::get<std::string>(this->value));
+            }
+        }
+        throw CC_Exception::TypeError("无法转换为数值类型");
+    }
+
+    VariableValue convertToString() const {
+        if (type == STRING) return *this;
+        return VariableValue(toString());
+    }
+
+    VariableValue convertToBool() const {
+        if (type == BOOL) return *this;
+        if (type == NUMBER) return VariableValue(std::get<double>(this->value) != 0);
+        if (type == STRING) {
+            std::string str = std::get<std::string>(this->value);
+            return VariableValue(!str.empty() && str != "0" && str != "假" && str != "false");
+        }
+        throw CC_Exception::TypeError("无法转换为布尔类型");
     }
 
     // 转换为字符串表示
@@ -104,6 +179,18 @@ public:
     bool isBool() const { return type == BOOL; }
     bool isArray() const { return type == ARRAY; }
     bool isUndefined() const { return type == UNDEFINED; }
+
+    // 获取类型名称
+    std::string getTypeName() const {
+        switch (type) {
+            case NUMBER: return "数值";
+            case STRING: return "字符串";
+            case BOOL: return "布尔";
+            case ARRAY: return "数组";
+            case UNDEFINED: return "未定义";
+        }
+        return "未知";
+    }
 };
 
 // 函数信息结构
