@@ -370,14 +370,34 @@ std::shared_ptr<ASTNode> Parser::parseExpression() {
 
 // 解析逻辑表达式（与、或、非）
 std::shared_ptr<ASTNode> Parser::parseLogicalExpression() {
-    // 调试：打印当前令牌
-    // std::cout << "DEBUG parseLogicalExpression: currentToken = " << currentToken.value << ", type = " << (int)currentToken.type << std::endl;
+    // 解析逻辑或表达式
+    return parseLogicalOrExpression();
+}
+
+// 解析逻辑或表达式（或）
+std::shared_ptr<ASTNode> Parser::parseLogicalOrExpression() {
+    auto leftNode = parseLogicalAndExpression();
     
+    // 处理逻辑或运算符
+    while (matchKeyword("或")) {
+        std::string op = currentToken.value;
+        int line = currentToken.line;
+        int column = currentToken.column;
+        getNextToken();
+        auto rightNode = parseLogicalAndExpression();
+        leftNode = std::make_shared<BinaryOperationNode>(op, leftNode, rightNode, line, column);
+    }
+    
+    return leftNode;
+}
+
+// 解析逻辑与表达式（与）
+std::shared_ptr<ASTNode> Parser::parseLogicalAndExpression() {
     // 解析比较表达式作为左操作数（可能带有"非"前缀）
     auto leftNode = parseComparisonExpressionWithNot();
     
-    // 处理逻辑运算符（与、或）
-    while (matchKeyword("与") || matchKeyword("或")) {
+    // 处理逻辑与运算符
+    while (matchKeyword("与")) {
         std::string op = currentToken.value;
         int line = currentToken.line;
         int column = currentToken.column;
@@ -459,13 +479,7 @@ std::shared_ptr<ASTNode> Parser::parseMultiplicativeExpression() {
 
 // 解析基本表达式（数字、字符串、标识符、括号表达式、布尔字面量、函数调用）
 std::shared_ptr<ASTNode> Parser::parsePrimaryExpression() {
-    // 处理"非"运算符（一元运算符）
-    if (matchKeyword("非")) {
-        // 直接调用parseLogicalExpression来处理"非"运算符
-        // 因为parseLogicalExpression已经能处理"非"运算符
-        return parseLogicalExpression();
-    }
-    else if (match(Lexer::TokenType::NUMBER)) {
+    if (match(Lexer::TokenType::NUMBER)) {
         int line = currentToken.line;
         int column = currentToken.column;
         auto node = std::make_shared<NumberNode>(std::stod(currentToken.value), line, column);

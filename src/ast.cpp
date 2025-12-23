@@ -30,8 +30,16 @@ void AssignmentNode::print(int indent) const {
 // 二元运算节点打印
 void BinaryOperationNode::print(int indent) const {
     std::cout << std::string(indent, ' ') << "BinaryOperation [line:" << location.line << ", col:" << location.column << "]: " << op << std::endl;
-    left->print(indent + 2);
-    right->print(indent + 2);
+    if (left) {
+        left->print(indent + 2);
+    } else {
+        std::cout << std::string(indent + 2, ' ') << "(null)" << std::endl;
+    }
+    if (right) {
+        right->print(indent + 2);
+    } else {
+        std::cout << std::string(indent + 2, ' ') << "(null)" << std::endl;
+    }
 }
 
 // 数字字面量节点打印
