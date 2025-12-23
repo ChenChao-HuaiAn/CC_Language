@@ -43,8 +43,12 @@ void Interpreter::executeProgram(const std::shared_ptr<ProgramNode>& program) {
 
 // 执行语句
 void Interpreter::executeStatement(const std::shared_ptr<ASTNode>& node) {
-    // 动态类型转换和执行
+    // 调试输出
+    std::cout << "[DEBUG] executeStatement called" << std::endl;
+    
+    // 检查节点类型
     if (auto printNode = std::dynamic_pointer_cast<PrintNode>(node)) {
+        std::cout << "[DEBUG] Node is PrintNode" << std::endl;
         executePrint(printNode);
     }
     else if (auto varDeclNode = std::dynamic_pointer_cast<VariableDeclarationNode>(node)) {
@@ -85,8 +89,11 @@ void Interpreter::executeStatement(const std::shared_ptr<ASTNode>& node) {
 
 // 执行打印语句
 void Interpreter::executePrint(const std::shared_ptr<PrintNode>& node) {
+    std::cout << "[DEBUG] executePrint called" << std::endl;
     VariableValue value = evaluate(node->expression);
+    std::cout << "[DEBUG] value to print: " << value.toString() << std::endl;
     std::cout << value.toString() << std::endl;
+    std::cout.flush(); // 确保输出被刷新
 }
 
 // 执行变量声明
@@ -405,6 +412,15 @@ void Interpreter::executeFunctionDeclaration(const std::shared_ptr<FunctionDecla
     // 创建函数信息并存储
     FunctionInfo funcInfo(node->returnType, params, node->body);
     setFunction(node->name, funcInfo);
+    
+    // 如果是主程序函数，自动执行它
+    if (node->name == "主程序") {
+        std::cout << "[DEBUG] Auto-executing main program" << std::endl;
+        // 创建函数调用节点
+        auto funcCallNode = std::make_shared<FunctionCallNode>(node->name, std::vector<std::shared_ptr<ASTNode>>());
+        // 执行函数调用
+        executeFunctionCall(funcCallNode);
+    }
 }
 
 // 自定义异常用于函数返回

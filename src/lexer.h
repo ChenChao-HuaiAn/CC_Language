@@ -65,6 +65,9 @@ public:
 
     // 获取下一个令牌
     Token getNextToken();
+    
+    // 查看下一个令牌（不改变状态）
+    Token peekToken();
 };
 
 #endif // LEXER_H

@@ -17,8 +17,12 @@ void CC_Language::run(const std::string& sourceCode) {
         
         Interpreter interpreter;
         interpreter.executeProgram(ast);
+        std::cout << std::endl; // 添加换行
     }
     catch (const std::exception& e) {
         std::cerr << "Error: " << e.what() << std::endl;
+    }
+    catch (...) {
+        std::cerr << "Unknown error occurred!" << std::endl;
     }
 }

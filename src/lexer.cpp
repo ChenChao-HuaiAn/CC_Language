@@ -298,3 +298,21 @@ Lexer::Token Lexer::getNextToken() {
         return Token(TokenType::OPERATOR, opValue, line, column);
     }
 }
+
+// 查看下一个令牌（不改变状态）
+Lexer::Token Lexer::peekToken() {
+    // 保存当前状态
+    size_t savedPosition = position;
+    int savedLine = line;
+    char savedCurrentChar = currentChar;
+    
+    // 获取下一个令牌
+    Token nextToken = getNextToken();
+    
+    // 恢复状态
+    position = savedPosition;
+    line = savedLine;
+    currentChar = savedCurrentChar;
+    
+    return nextToken;
+}
