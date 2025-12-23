@@ -1,3 +1,10 @@
+// 版权声明
+// 版权所有 (c) 2025 陈超
+// 保留所有权利
+//
+// 本软件及其相关文档文件（以下简称"软件"）的版权归陈超所有。
+// 陈超保留所有权利，除非明确授权，否则不得复制、修改、分发或使用本软件。
+
 #include "bytecode_vm.h"
 #include <iostream>
 #include <sstream>
@@ -102,6 +109,10 @@ VMValue BytecodeVM::execute(const std::string& entryFunction) {
     
     size_t funcIndex = module.getFunctionIndex(entryFunction);
     const BytecodeFunction& func = module.getFunction(funcIndex);
+    
+    // 清除之前的执行状态
+    stack.clear();
+    callStack.clear();
     
     // 创建初始调用帧
     callStack.emplace_back(&func, 0);

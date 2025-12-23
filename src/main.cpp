@@ -1,3 +1,6 @@
+// 版权归陈超所有。
+// 保留所有权力。
+
 // CC_Language - 中文风格编程语言解释器
 #ifdef _WIN32
     #include <windows.h>
