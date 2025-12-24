@@ -170,29 +170,43 @@ public:
         switch (type) {
             case NUMBER: {
                 double num = std::get<double>(this->value);
+                std::stringstream ss;
+                
                 // 检查是否是整数（没有小数部分）
-                if (std::abs(num - std::round(num)) < 1e-10) {
+                double intPart;
+                double fracPart = std::modf(num, &intPart);
+                
+                if (std::abs(fracPart) < 1e-12) {
                     // 是整数，输出不带小数点的格式
-                    return std::to_string(static_cast<long long>(std::round(num)));
+                    return std::to_string(static_cast<long long>(intPart));
                 } else {
-                    // 是小数，使用stringstream进行格式化
-                    std::stringstream ss;
-                    ss << std::fixed << std::setprecision(15) << num;
-                    std::string str = ss.str();
+                    // 是小数，使用更智能的格式化
+                    // 首先尝试默认输出
+                    ss << num;
+                    std::string defaultStr = ss.str();
+                    
+                    // 如果默认输出包含科学计数法，使用固定精度
+                    if (defaultStr.find('e') != std::string::npos || defaultStr.find('E') != std::string::npos) {
+                        ss.str("");
+                        ss.clear();
+                        ss << std::fixed << std::setprecision(15) << num;
+                        defaultStr = ss.str();
+                    }
                     
                     // 移除末尾多余的0
-                    size_t dotPos = str.find('.');
+                    size_t dotPos = defaultStr.find('.');
                     if (dotPos != std::string::npos) {
                         // 移除末尾的0
-                        while (!str.empty() && str.back() == '0') {
-                            str.pop_back();
+                        while (defaultStr.size() > dotPos + 1 && defaultStr.back() == '0') {
+                            defaultStr.pop_back();
                         }
                         // 如果小数点后没有数字了，移除小数点
-                        if (!str.empty() && str.back() == '.') {
-                            str.pop_back();
+                        if (!defaultStr.empty() && defaultStr.back() == '.') {
+                            defaultStr.pop_back();
                         }
                     }
-                    return str;
+                    
+                    return defaultStr;
                 }
             }
             case STRING: return std::get<std::string>(this->value);
