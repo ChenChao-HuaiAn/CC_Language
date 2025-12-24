@@ -15,9 +15,11 @@
 #include <memory>
 #include <vector>
 #include <variant>
+#include <functional>
 
 // 前向声明
 class VariableValue;
+class StandardLibrary;
 
 // 作用域类
 class Scope {
@@ -200,17 +202,30 @@ public:
     }
 };
 
+// 内置函数类型定义
+using BuiltinFunction = std::function<VariableValue(const std::vector<VariableValue>&)>;
+
 // 函数信息结构
 struct FunctionInfo {
     std::string returnType;
     std::vector<std::pair<std::string, std::string>> parameters; // 参数类型和名称对
     std::shared_ptr<ProgramNode> body;
+    BuiltinFunction builtinFunc; // 内置函数指针，如果是内置函数
     
-    FunctionInfo() = default;
+    FunctionInfo() : builtinFunc(nullptr) {}
     FunctionInfo(const std::string& retType, 
                 const std::vector<std::pair<std::string, std::string>>& params,
                 std::shared_ptr<ProgramNode> b)
-        : returnType(retType), parameters(params), body(b) {}
+        : returnType(retType), parameters(params), body(b), builtinFunc(nullptr) {}
+    
+    // 内置函数构造函数
+    FunctionInfo(BuiltinFunction func,
+                const std::string& retType = "",
+                const std::vector<std::pair<std::string, std::string>>& params = {})
+        : returnType(retType), parameters(params), body(nullptr), builtinFunc(func) {}
+    
+    // 检查是否是内置函数
+    bool isBuiltin() const { return builtinFunc != nullptr; }
 };
 
 // 解释器
@@ -230,10 +245,7 @@ private:
 
 public:
     // 构造函数
-    Interpreter() : lastResult(VariableValue()), inFunction(false) {
-        // 创建全局作用域
-        pushScope();
-    }
+    Interpreter();
     
     // 执行AST节点
     void execute(const std::shared_ptr<ASTNode>& node);
@@ -243,6 +255,12 @@ public:
     
     // 获取最后一个表达式的结果
     VariableValue getLastResult() const { return lastResult; }
+    
+    // 注册内置函数
+    void registerBuiltinFunction(const std::string& name, 
+                                 BuiltinFunction func,
+                                 const std::string& returnType = "",
+                                 const std::vector<std::pair<std::string, std::string>>& params = {});
 
 private:
     // 作用域管理

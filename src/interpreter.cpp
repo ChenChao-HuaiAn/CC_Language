@@ -6,11 +6,20 @@
 // 陈超保留所有权利，除非明确授权，否则不得复制、修改、分发或使用本软件。
 
 #include "interpreter.h"
+#include "stdlib.h"
 #include "debug.h"
 #include <iostream>
 #include <stdexcept>
 
 using namespace CC_Exception;
+
+// Interpreter构造函数
+Interpreter::Interpreter() : lastResult(VariableValue()), inFunction(false) {
+    // 创建全局作用域
+    pushScope();
+    // 初始化标准库
+    StandardLibrary::initialize(this);
+}
 
 // Scope类方法实现
 VariableValue Scope::getVariable(const std::string& name) {
@@ -535,6 +544,14 @@ void Interpreter::setFunction(const std::string& name, const FunctionInfo& funcI
     functions[name] = funcInfo;
 }
 
+// 注册内置函数
+void Interpreter::registerBuiltinFunction(const std::string& name, 
+                                         BuiltinFunction func,
+                                         const std::string& returnType,
+                                         const std::vector<std::pair<std::string, std::string>>& params) {
+    functions[name] = FunctionInfo(func, returnType, params);
+}
+
 // 执行函数声明
 void Interpreter::executeFunctionDeclaration(const std::shared_ptr<FunctionDeclarationNode>& node) {
     // 提取参数信息
@@ -594,6 +611,27 @@ VariableValue Interpreter::executeFunctionCall(const std::shared_ptr<FunctionCal
     // 获取函数信息
     FunctionInfo funcInfo = getFunction(node->name);
     
+    // 如果是内置函数，直接调用它
+    if (funcInfo.isBuiltin()) {
+        // 计算所有参数
+        std::vector<VariableValue> args;
+        for (const auto& argNode : node->arguments) {
+            args.push_back(evaluate(argNode));
+        }
+        
+        // 检查参数数量是否匹配
+        if (!funcInfo.parameters.empty() && args.size() != funcInfo.parameters.size()) {
+            throw RuntimeError("函数 " + node->name + " 期望 " + 
+                              std::to_string(funcInfo.parameters.size()) + 
+                              " 个参数，但提供了 " + 
+                              std::to_string(args.size()) + " 个");
+        }
+        
+        // 调用内置函数
+        return funcInfo.builtinFunc(args);
+    }
+    
+    // 用户定义函数
     // 检查参数数量是否匹配
     if (node->arguments.size() != funcInfo.parameters.size()) {
         throw RuntimeError("函数 " + node->name + " 期望 " + 

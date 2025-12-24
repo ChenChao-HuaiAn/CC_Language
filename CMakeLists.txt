@@ -20,6 +20,7 @@ add_executable(CC_Language
     src/parser.cpp
     src/ast.cpp
     src/interpreter.cpp
+    src/stdlib.cpp
     src/debug.cpp
     src/bytecode.cpp
     src/bytecode_vm.cpp
@@ -44,6 +45,7 @@ add_executable(cc_repl
     src/parser.cpp
     src/ast.cpp
     src/interpreter.cpp
+    src/stdlib.cpp
     src/debug.cpp
     src/bytecode.cpp
     src/bytecode_vm.cpp
@@ -67,6 +69,7 @@ add_executable(cc_debugger
     src/parser.cpp
     src/ast.cpp
     src/interpreter.cpp
+    src/stdlib.cpp
     src/debug.cpp
     src/bytecode.cpp
     src/bytecode_vm.cpp
@@ -90,6 +93,7 @@ add_executable(cc_tests
     src/parser.cpp
     src/ast.cpp
     src/interpreter.cpp
+    src/stdlib.cpp
     src/debug.cpp
     src/bytecode.cpp
     src/bytecode_vm.cpp
