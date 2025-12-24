@@ -46,3 +46,6 @@
 
 # 取消忽略"CC_Language语法规范.md"文件本身
 !/CC_Language语法规范.md
+
+# 取消忽略"VSCode_CC_Language_Setup.md"文件本身
+!/VSCode_CC_Language_Setup.md
