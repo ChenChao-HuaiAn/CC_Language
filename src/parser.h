@@ -108,6 +108,21 @@ private:
 
     // 解析主程序声明
     std::shared_ptr<ASTNode> parseMainProgramDeclaration();
+
+    // 解析结构体声明
+    std::shared_ptr<ASTNode> parseStructDeclaration();
+
+    // 解析成员访问表达式
+    std::shared_ptr<ASTNode> parseMemberAccess();
+
+    // 解析方法调用表达式
+    std::shared_ptr<ASTNode> parseMethodCall(std::shared_ptr<ASTNode> object, const std::string& methodName);
+
+    // 解析结构体类型变量声明
+    std::shared_ptr<ASTNode> parseStructVariableDeclaration();
+
+    // 解析成员赋值语句（如 obj.member = value）
+    std::shared_ptr<ASTNode> parseMemberAssignment(std::shared_ptr<ASTNode> leftExpr);
 };
 
 #endif // PARSER_H

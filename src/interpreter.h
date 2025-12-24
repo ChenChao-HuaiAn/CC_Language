@@ -53,13 +53,14 @@ public:
         STRING,
         BOOL,
         ARRAY,
+        STRUCT,
         UNDEFINED
     };
 
     Type type;
     
     // 使用variant存储不同类型的值
-    std::variant<double, std::string, bool, std::vector<VariableValue>> value;
+    std::variant<double, std::string, bool, std::vector<VariableValue>, std::map<std::string, VariableValue>> value;
 
     // 构造函数
     VariableValue() : type(UNDEFINED), value(0.0) {}
@@ -68,6 +69,7 @@ public:
     VariableValue(const char* str) : type(STRING), value(std::string(str)) {}  // 添加const char*构造函数
     VariableValue(bool b) : type(BOOL), value(b) {}
     VariableValue(const std::vector<VariableValue>& arr) : type(ARRAY), value(arr) {}
+    VariableValue(const std::map<std::string, VariableValue>& structValue) : type(STRUCT), value(structValue) {}
 
     // 获取值的方法（严格类型检查，失败时抛出异常）
     double getNumber() const {
@@ -88,6 +90,11 @@ public:
     std::vector<VariableValue> getArray() const {
         if (type != ARRAY) throw CC_Exception::TypeError("变量不是数组类型");
         return std::get<std::vector<VariableValue>>(this->value);
+    }
+
+    std::map<std::string, VariableValue> getStruct() const {
+        if (type != STRUCT) throw CC_Exception::TypeError("变量不是结构体类型");
+        return std::get<std::map<std::string, VariableValue>>(this->value);
     }
 
     // 安全的类型转换方法（失败时返回默认值）
@@ -133,6 +140,11 @@ public:
 
     std::vector<VariableValue> tryGetArray(const std::vector<VariableValue>& defaultValue = {}) const {
         if (type == ARRAY) return std::get<std::vector<VariableValue>>(this->value);
+        return defaultValue;
+    }
+
+    std::map<std::string, VariableValue> tryGetStruct(const std::map<std::string, VariableValue>& defaultValue = {}) const {
+        if (type == STRUCT) return std::get<std::map<std::string, VariableValue>>(this->value);
         return defaultValue;
     }
 
@@ -221,6 +233,18 @@ public:
                 result += "]";
                 return result;
             }
+            case STRUCT: {
+                auto structData = std::get<std::map<std::string, VariableValue>>(this->value);
+                std::string result = "{";
+                size_t i = 0;
+                for (const auto& [key, value] : structData) {
+                    result += key + ": " + value.toString();
+                    if (i < structData.size() - 1) result += ", ";
+                    i++;
+                }
+                result += "}";
+                return result;
+            }
             case UNDEFINED: return "未定义";
         }
         return "未知类型";
@@ -231,6 +255,7 @@ public:
     bool isString() const { return type == STRING; }
     bool isBool() const { return type == BOOL; }
     bool isArray() const { return type == ARRAY; }
+    bool isStruct() const { return type == STRUCT; }
     bool isUndefined() const { return type == UNDEFINED; }
 
     // 获取类型名称
@@ -240,6 +265,7 @@ public:
             case STRING: return "字符串";
             case BOOL: return "布尔";
             case ARRAY: return "数组";
+            case STRUCT: return "结构体";
             case UNDEFINED: return "未定义";
         }
         return "未知";
@@ -272,6 +298,28 @@ struct FunctionInfo {
     bool isBuiltin() const { return builtinFunc != nullptr; }
 };
 
+// 结构体成员定义
+struct StructMember {
+    std::string type;
+    std::string name;
+    VariableValue defaultValue;
+};
+
+// 结构体方法定义
+struct StructMethod {
+    std::string returnType;
+    std::string name;
+    std::vector<std::pair<std::string, std::string>> parameters; // 参数类型和名称对
+    std::shared_ptr<ProgramNode> body;
+};
+
+// 结构体定义
+struct StructDefinition {
+    std::string name;
+    std::vector<StructMember> members;
+    std::vector<StructMethod> methods;
+};
+
 // 解释器
 class Interpreter {
 private:
@@ -280,6 +328,9 @@ private:
     
     // 函数存储空间
     std::map<std::string, FunctionInfo> functions;
+    
+    // 结构体定义存储空间
+    std::map<std::string, StructDefinition> structDefinitions;
     
     // 最后一个表达式的结果
     VariableValue lastResult;
@@ -341,6 +392,12 @@ private:
 
     // 执行函数调用
     VariableValue executeFunctionCall(const std::shared_ptr<FunctionCallNode>& node);
+
+    // 执行结构体声明
+    void executeStructDeclaration(const std::shared_ptr<StructDeclarationNode>& node);
+
+    // 执行成员赋值
+    void executeMemberAssignment(const std::shared_ptr<MemberAssignmentNode>& node);
 
     // 将表达式求值为VariableValue
     VariableValue evaluate(const std::shared_ptr<ASTNode>& node);

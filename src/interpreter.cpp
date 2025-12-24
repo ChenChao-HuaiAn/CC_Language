@@ -157,6 +157,12 @@ void Interpreter::executeStatement(const std::shared_ptr<ASTNode>& node) {
     else if (auto programNode = std::dynamic_pointer_cast<ProgramNode>(node)) {
         executeProgram(programNode);
     }
+    else if (auto structDeclNode = std::dynamic_pointer_cast<StructDeclarationNode>(node)) {
+        executeStructDeclaration(structDeclNode);
+    }
+    else if (auto memberAssignNode = std::dynamic_pointer_cast<MemberAssignmentNode>(node)) {
+        executeMemberAssignment(memberAssignNode);
+    }
     else {
         // 处理表达式语句：计算表达式并将结果存储在lastResult中
         lastResult = evaluate(node);
@@ -203,6 +209,25 @@ void Interpreter::executeVariableDeclaration(const std::shared_ptr<VariableDecla
         else if (node->type == "推断") {
             // 类型推断但没有初始值，设置为未定义
             value = VariableValue();
+        }
+        else {
+            // 检查是否是结构体类型
+            auto it = structDefinitions.find(node->type);
+            if (it != structDefinitions.end()) {
+                // 这是结构体类型，创建结构体实例
+                const StructDefinition& structDef = it->second;
+                std::map<std::string, VariableValue> structValue;
+                
+                // 为每个成员设置默认值
+                for (const auto& member : structDef.members) {
+                    structValue[member.name] = member.defaultValue;
+                }
+                
+                value = VariableValue(structValue);
+            } else {
+                // 未知类型，设置为未定义
+                value = VariableValue();
+            }
         }
     }
     
@@ -320,6 +345,23 @@ void Interpreter::executeForLoop(const std::shared_ptr<ForLoopNode>& node) {
     }
 }
 
+// 自定义异常用于函数返回
+class ReturnException : public std::exception {
+private:
+    VariableValue returnValue;
+    
+public:
+    ReturnException(const VariableValue& value) : returnValue(value) {}
+    
+    const VariableValue& getReturnValue() const {
+        return returnValue;
+    }
+    
+    const char* what() const noexcept override {
+        return "Function return";
+    }
+};
+
 // 将表达式求值为VariableValue
 VariableValue Interpreter::evaluate(const std::shared_ptr<ASTNode>& node) {
     if (auto numberNode = std::dynamic_pointer_cast<NumberNode>(node)) {
@@ -333,6 +375,113 @@ VariableValue Interpreter::evaluate(const std::shared_ptr<ASTNode>& node) {
     }
     else if (auto identifierNode = std::dynamic_pointer_cast<IdentifierNode>(node)) {
         return getVariable(identifierNode->name);
+    }
+    else if (auto memberAccessNode = std::dynamic_pointer_cast<MemberAccessNode>(node)) {
+        // 处理成员访问：对象.成员名
+        VariableValue objectValue = evaluate(memberAccessNode->object);
+        
+        if (!objectValue.isStruct()) {
+            throw TypeError("成员访问操作符只能用于结构体类型");
+        }
+        
+        // 获取结构体值
+        auto structValue = objectValue.getStruct();
+        std::string memberName = memberAccessNode->memberName;
+        
+        // 查找成员
+        auto it = structValue.find(memberName);
+        if (it == structValue.end()) {
+            throw RuntimeError("结构体没有名为 '" + memberName + "' 的成员");
+        }
+        
+        return it->second;
+    }
+    else if (auto methodCallNode = std::dynamic_pointer_cast<MethodCallNode>(node)) {
+        // 处理方法调用：对象.方法名(参数...)
+        VariableValue objectValue = evaluate(methodCallNode->object);
+        
+        if (!objectValue.isStruct()) {
+            throw TypeError("方法调用只能用于结构体类型");
+        }
+        
+        // 获取结构体值
+        auto structValue = objectValue.getStruct();
+        std::string methodName = methodCallNode->methodName;
+        
+        // 首先检查是否是内置方法
+        if (methodName == "toString" || methodName == "转字符串") {
+            // 调用toString方法
+            return VariableValue(objectValue.toString());
+        }
+        
+        // 查找结构体定义
+        // 我们需要找到这个结构体实例对应的结构体定义
+        // 由于结构体实例不直接存储其类型信息，我们需要通过其他方式找到类型
+        // 这里我们假设方法调用是通过对象.方法名()的形式，我们需要找到对象的类型
+        
+        // 这是一个简化的实现：我们遍历所有结构体定义，查找包含此方法的结构体
+        // 在实际实现中，应该存储结构体实例的类型信息
+        for (const auto& [structName, structDef] : structDefinitions) {
+            // 检查这个结构体是否有这个方法
+            for (const auto& method : structDef.methods) {
+                if (method.name == methodName) {
+                    // 找到方法，执行它
+                    // 为方法调用创建新的作用域
+                    pushScope();
+                    
+                    try {
+                        // 将对象本身作为"this"参数传递给方法
+                        // 在方法内部，成员访问应该通过"this"对象进行
+                        // 这里我们创建一个特殊的变量"this"来引用对象本身
+                        setVariable("this", objectValue);
+                        
+                        // 计算参数值
+                        std::vector<VariableValue> args;
+                        for (const auto& argNode : methodCallNode->arguments) {
+                            args.push_back(evaluate(argNode));
+                        }
+                        
+                        // 检查参数数量是否匹配
+                        if (args.size() != method.parameters.size()) {
+                            throw RuntimeError("方法 " + methodName + " 期望 " + 
+                                              std::to_string(method.parameters.size()) + 
+                                              " 个参数，但提供了 " + 
+                                              std::to_string(args.size()) + " 个");
+                        }
+                        
+                        // 设置参数到作用域中
+                        for (size_t i = 0; i < args.size(); i++) {
+                            std::string paramName = method.parameters[i].second;
+                            setVariable(paramName, args[i]);
+                        }
+                        
+                        // 执行方法体
+                        executeProgram(method.body);
+                        
+                        // 弹出方法作用域
+                        popScope();
+                        
+                        // 方法可能没有返回值，返回一个默认值
+                        // 注意：如果方法有返回语句，应该通过异常机制处理
+                        // 这里我们返回一个未定义值，实际实现应该更复杂
+                        return VariableValue();
+                    }
+                    catch (const ReturnException& e) {
+                        // 捕获返回异常，获取返回值
+                        popScope();
+                        return e.getReturnValue();
+                    }
+                    catch (...) {
+                        // 发生异常时确保弹出作用域
+                        popScope();
+                        throw;
+                    }
+                }
+            }
+        }
+        
+        // 如果没有找到方法，抛出错误
+        throw RuntimeError("结构体没有名为 '" + methodName + "' 的方法");
     }
     else if (auto funcCallNode = std::dynamic_pointer_cast<FunctionCallNode>(node)) {
         return executeFunctionCall(funcCallNode);
@@ -354,158 +503,7 @@ VariableValue Interpreter::evaluate(const std::shared_ptr<ASTNode>& node) {
             // 转换为布尔值
             bool leftBool = false;
             if (leftValue.isBool()) {
-                leftBool = leftValue.getBool();
-            } else if (leftValue.isNumber()) {
-                leftBool = leftValue.getNumber() != 0;
-            } else if (leftValue.isString()) {
-                leftBool = !leftValue.getString().empty();
-            } else {
-                throw TypeError("逻辑运算符的操作数必须是布尔、数值或字符串类型");
-            }
-            
-            // 短路求值
-            if (binOpNode->op == "与") {
-                // 与运算：如果左操作数为假，直接返回假，不计算右操作数
-                if (!leftBool) {
-                    return VariableValue(false);
-                }
-            } else if (binOpNode->op == "或") {
-                // 或运算：如果左操作数为真，直接返回真，不计算右操作数
-                if (leftBool) {
-                    return VariableValue(true);
-                }
-            }
-            
-            // 需要计算右操作数的情况
-            VariableValue rightValue = evaluate(binOpNode->right);
-            
-            // 转换为布尔值
-            bool rightBool = false;
-            if (rightValue.isBool()) {
-                rightBool = rightValue.getBool();
-            } else if (rightValue.isNumber()) {
-                rightBool = rightValue.getNumber() != 0;
-            } else if (rightValue.isString()) {
-                rightBool = !rightValue.getString().empty();
-            } else {
-                throw TypeError("逻辑运算符的操作数必须是布尔、数值或字符串类型");
-            }
-            
-            // 执行逻辑运算
-            if (binOpNode->op == "与") {
-                return VariableValue(leftBool && rightBool);
-            } else if (binOpNode->op == "或") {
-                return VariableValue(leftBool || rightBool);
-            }
-        }
-        // 处理"非"运算符（一元运算符）
-        else if (binOpNode->op == "非") {
-            // "非"运算符的左操作数为nullptr，只计算右操作数
-            if (binOpNode->left != nullptr) {
-                throw RuntimeError("非运算符应该只有一个操作数");
-            }
-            
-            VariableValue operandValue = evaluate(binOpNode->right);
-            
-            // 转换为布尔值
-            bool operandBool = false;
-            if (operandValue.isBool()) {
-                operandBool = operandValue.getBool();
-            } else if (operandValue.isNumber()) {
-                operandBool = operandValue.getNumber() != 0;
-            } else if (operandValue.isString()) {
-                operandBool = !operandValue.getString().empty();
-            } else {
-                throw TypeError("非运算符的操作数必须是布尔、数值或字符串类型");
-            }
-            
-            // 取反
-            return VariableValue(!operandBool);
-        }
-        else {
-            // 处理其他二元运算符（算术和比较运算符）
-            VariableValue leftValue = evaluate(binOpNode->left);
-            VariableValue rightValue = evaluate(binOpNode->right);
-            
-            // 算术运算符
-            if (binOpNode->op == "+") {
-                if (leftValue.isNumber() && rightValue.isNumber()) {
-                    return VariableValue(leftValue.getNumber() + rightValue.getNumber());
-                } else if (leftValue.isString() || rightValue.isString()) {
-                    return VariableValue(leftValue.toString() + rightValue.toString());
-                } else {
-                    throw TypeError("加法运算符的操作数必须是数值或字符串类型");
-                }
-            }
-            if (binOpNode->op == "-") {
-                if (leftValue.isNumber() && rightValue.isNumber()) {
-                    return VariableValue(leftValue.getNumber() - rightValue.getNumber());
-                } else {
-                    throw TypeError("减法运算符的操作数必须是数值类型");
-                }
-            }
-            if (binOpNode->op == "*") {
-                if (leftValue.isNumber() && rightValue.isNumber()) {
-                    return VariableValue(leftValue.getNumber() * rightValue.getNumber());
-                } else {
-                    throw TypeError("乘法运算符的操作数必须是数值类型");
-                }
-            }
-            if (binOpNode->op == "/") {
-                if (leftValue.isNumber() && rightValue.isNumber()) {
-                    double right = rightValue.getNumber();
-                    return VariableValue(right != 0 ? leftValue.getNumber() / right : 0);
-                } else {
-                    throw TypeError("除法运算符的操作数必须是数值类型");
-                }
-            }
-            
-            // 比较运算符（返回布尔值）
-            if (binOpNode->op == ">") {
-                if (leftValue.isNumber() && rightValue.isNumber()) {
-                    return VariableValue(leftValue.getNumber() > rightValue.getNumber());
-                } else {
-                    throw TypeError("大于运算符的操作数必须是数值类型");
-                }
-            }
-            if (binOpNode->op == "<") {
-                if (leftValue.isNumber() && rightValue.isNumber()) {
-                    return VariableValue(leftValue.getNumber() < rightValue.getNumber());
-                } else {
-                    throw TypeError("小于运算符的操作数必须是数值类型");
-                }
-            }
-            if (binOpNode->op == ">=") {
-                if (leftValue.isNumber() && rightValue.isNumber()) {
-                    return VariableValue(leftValue.getNumber() >= rightValue.getNumber());
-                } else {
-                    throw TypeError("大于等于运算符的操作数必须是数值类型");
-                }
-            }
-            if (binOpNode->op == "<=") {
-                if (leftValue.isNumber() && rightValue.isNumber()) {
-                    return VariableValue(leftValue.getNumber() <= rightValue.getNumber());
-                } else {
-                    throw TypeError("小于等于运算符的操作数必须是数值类型");
-                }
-            }
-            if (binOpNode->op == "==") {
-                return VariableValue(leftValue.toString() == rightValue.toString());
-            }
-            if (binOpNode->op == "!=") {
-                return VariableValue(leftValue.toString() != rightValue.toString());
-            }
-            
-            throw RuntimeError("未知的运算符: " + binOpNode->op);
-        }
-    }
-    else {
-        throw RuntimeError("无法求值的表达式类型");
-    }
-    
-    // 永远不会执行到这里，但为了消除编译器警告
-    return VariableValue(0.0);
-}
+                leftBool = left
 
 // 将表达式求值为数值（兼容性）
 double Interpreter::evaluateNumber(const std::shared_ptr<ASTNode>& node) {
@@ -738,5 +736,105 @@ VariableValue Interpreter::executeFunctionCall(const std::shared_ptr<FunctionCal
         popScope();
         inFunction = savedInFunction;
         throw;
+    }
+}
+
+// 执行结构体声明
+void Interpreter::executeStructDeclaration(const std::shared_ptr<StructDeclarationNode>& node) {
+    // 创建结构体定义
+    StructDefinition structDef;
+    structDef.name = node->name;
+    
+    // 处理成员
+    for (const auto& member : node->members) {
+        StructMember memberDef;
+        memberDef.type = member->type;
+        memberDef.name = member->name;
+        
+        // 如果有默认值，计算它
+        if (member->defaultValue) {
+            memberDef.defaultValue = evaluate(member->defaultValue);
+        } else {
+            // 根据类型设置默认值
+            if (member->type == "整数" || member->type == "小数") {
+                memberDef.defaultValue = VariableValue(0.0);
+            } else if (member->type == "字符串") {
+                memberDef.defaultValue = VariableValue("");
+            } else if (member->type == "布尔") {
+                memberDef.defaultValue = VariableValue(false);
+            } else if (member->type == "数组") {
+                memberDef.defaultValue = VariableValue(std::vector<VariableValue>());
+            } else if (member->type == "结构体") {
+                // 结构体类型的默认值是空结构体
+                memberDef.defaultValue = VariableValue(std::map<std::string, VariableValue>());
+            } else {
+                // 未知类型，设置为未定义
+                memberDef.defaultValue = VariableValue();
+            }
+        }
+        
+        structDef.members.push_back(memberDef);
+    }
+    
+    // 处理方法
+    for (const auto& method : node->methods) {
+        StructMethod methodDef;
+        methodDef.returnType = method->returnType;
+        methodDef.name = method->name;
+        
+        // 提取参数信息
+        for (const auto& param : method->parameters) {
+            methodDef.parameters.push_back({param->type, param->name});
+        }
+        
+        methodDef.body = method->body;
+        structDef.methods.push_back(methodDef);
+    }
+    
+    // 将结构体定义存储到结构体表中
+    structDefinitions[node->name] = structDef;
+    
+    // 结构体声明本身不创建变量，它只是定义了一个类型
+    // 要使用结构体，需要创建结构体实例
+}
+
+// 执行成员赋值语句
+void Interpreter::executeMemberAssignment(const std::shared_ptr<MemberAssignmentNode>& node) {
+    // 计算对象的值
+    VariableValue objectValue = evaluate(node->object);
+    
+    if (!objectValue.isStruct()) {
+        throw TypeError("成员赋值操作符只能用于结构体类型");
+    }
+    
+    // 计算要赋值的值
+    VariableValue valueToAssign = evaluate(node->value);
+    
+    // 获取结构体值的副本（因为结构体是值类型）
+    auto structValue = objectValue.getStruct();
+    
+    // 更新成员值
+    structValue[node->memberName] = valueToAssign;
+    
+    // 创建新的结构体值
+    VariableValue newStructValue(structValue);
+    
+    // 现在需要将更新后的结构体值存回变量中
+    // 这需要找到对象对应的变量并更新它
+    
+    // 检查对象是否是标识符（变量）
+    if (auto identifierNode = std::dynamic_pointer_cast<IdentifierNode>(node->object)) {
+        // 对象是变量，直接更新变量
+        setVariable(identifierNode->name, newStructValue);
+    }
+    else if (auto memberAccessNode = std::dynamic_pointer_cast<MemberAccessNode>(node->object)) {
+        // 对象是成员访问（例如 obj.member1.member2），需要递归处理
+        // 这是一个更复杂的情况，需要实现嵌套成员访问的赋值
+        // 目前先抛出一个错误，表示这个功能尚未实现
+        throw RuntimeError("嵌套成员访问赋值尚未实现");
+    }
+    else {
+        // 其他类型的对象表达式，无法赋值
+        throw RuntimeError("无法对表达式进行成员赋值");
     }
 }

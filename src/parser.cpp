@@ -114,7 +114,16 @@ std::shared_ptr<ASTNode> Parser::parseStatement() {
     else if (matchKeyword("主程序")) {
         return parseMainProgramDeclaration();
     }
-    // 检查是否是标识符，需要区分赋值语句和函数调用表达式
+    // 结构体声明
+    else if (matchKeyword("结构体")) {
+        auto structDecl = parseStructDeclaration();
+        // 结构体声明后可能有一个分号，需要消耗它
+        if (matchSeparator(";")) {
+            getNextToken();
+        }
+        return structDecl;
+    }
+    // 检查是否是标识符，需要区分赋值语句、函数调用表达式和结构体类型变量声明
     else if (match(Lexer::TokenType::IDENTIFIER) || match(Lexer::TokenType::KEYWORD)) {
         // 保存当前令牌以便检查下一个令牌
         std::string identifierName = currentToken.value;
@@ -141,8 +150,32 @@ std::shared_ptr<ASTNode> Parser::parseStatement() {
             expectSeparator(";");
             return expr;
         } else {
-            // 这是一个赋值语句
-            return parseAssignmentStatement();
+            // 检查是否是结构体类型变量声明（标识符后跟标识符）
+            // 例如：点 p1; 或 矩形 rect;
+            if (nextToken.type == Lexer::TokenType::IDENTIFIER) {
+                // 这是一个结构体类型变量声明
+                // 我们需要手动解析它，因为parseVariableDeclaration只处理关键字类型
+                return parseStructVariableDeclaration();
+            } else if (nextToken.type == Lexer::SEPARATOR && nextToken.value == ".") {
+                // 这是一个成员访问表达式，可能是赋值语句的一部分
+                // 例如：p1.x = 10;
+                // 我们需要解析整个表达式，然后检查是否有赋值
+                auto expr = parsePrimaryExpression();
+                // 检查当前令牌是否是赋值运算符
+                if (matchOperator("=")) {
+                    // 这是一个赋值语句，但我们需要特殊处理
+                    // 因为parseAssignmentStatement期望标识符后面直接是"="
+                    // 这里我们手动解析赋值
+                    return parseMemberAssignment(expr);
+                } else {
+                    // 只是一个成员访问表达式语句
+                    expectSeparator(";");
+                    return expr;
+                }
+            } else {
+                // 这是一个赋值语句
+                return parseAssignmentStatement();
+            }
         }
     }
     // 表达式语句（以分号结束的表达式）
@@ -544,8 +577,33 @@ std::shared_ptr<ASTNode> Parser::parsePrimaryExpression() {
         } else {
             // 调试：没有匹配到左括号
             DEBUG_LOG("parsePrimaryExpression: matchSeparator('(') returned false");
-            // 普通标识符或关键字
-            return std::make_shared<IdentifierNode>(name, line, column);
+            // 普通标识符或关键字，但可能需要处理成员访问
+            std::shared_ptr<ASTNode> currentNode = std::make_shared<IdentifierNode>(name, line, column);
+            
+            // 处理成员访问链：obj.member1.member2.method()
+            while (matchSeparator(".")) {
+                // 解析成员访问
+                auto memberAccess = parseMemberAccess();
+                // 设置成员访问的对象为当前节点
+                auto memberAccessNode = std::dynamic_pointer_cast<MemberAccessNode>(memberAccess);
+                if (memberAccessNode) {
+                    memberAccessNode->setObject(currentNode);
+                }
+                currentNode = memberAccess;
+                
+                // 检查成员访问后是否是方法调用（如 obj.method()）
+                if (matchSeparator("(")) {
+                    // 这是一个方法调用
+                    auto methodCall = parseMethodCall(currentNode, memberAccessNode->getMemberName());
+                    currentNode = methodCall;
+                }
+                
+                // 方法调用后可能还有成员访问（如 obj.method().member）
+                // 或者成员访问后可能还有成员访问（如 obj.member1.member2）
+                // 这将在下一次循环中处理
+            }
+            
+            return currentNode;
         }
     }
     else if (matchSeparator("(")) {
@@ -573,17 +631,17 @@ std::shared_ptr<ASTNode> Parser::parseFunctionDeclaration() {
     
     // 解析返回类型
     std::string returnType = "空";
-    if (matchKeyword("整数") || matchKeyword("小数") || matchKeyword("字符串") || matchKeyword("布尔")) {
+    if (matchKeyword("整数") || matchKeyword("小数") || matchKeyword("字符串") || matchKeyword("布尔") || matchKeyword("空")) {
         returnType = currentToken.value;
         getNextToken();
     }
     
-    // 解析函数名
-    if (!match(Lexer::TokenType::IDENTIFIER)) {
-        throw std::runtime_error("Expected function name");
-    }
-    std::string name = currentToken.value;
-    getNextToken();
+// 解析函数名 - 可以是标识符或关键字（如"主程序"）
+if (!match(Lexer::TokenType::IDENTIFIER) && !match(Lexer::TokenType::KEYWORD)) {
+    throw std::runtime_error("Expected function name (identifier or keyword)");
+}
+std::string name = currentToken.value;
+getNextToken();
     
     // 解析参数列表
     expectSeparator("(");
@@ -738,4 +796,277 @@ std::shared_ptr<ASTNode> Parser::parseArrayLiteral() {
     expectSeparator("]");
     
     return std::make_shared<ArrayLiteralNode>(elements, line, column);
+}
+
+// 解析结构体声明
+std::shared_ptr<ASTNode> Parser::parseStructDeclaration() {
+    // 保存"结构体"关键字的位置
+    int line = currentToken.line;
+    int column = currentToken.column;
+
+    DEBUG_LOG("parseStructDeclaration: entering, currentToken = '" << currentToken.value 
+              << "', type = " << (int)currentToken.type);
+    
+    expectKeyword("结构体");
+    
+    // 解析结构体名
+    if (!match(Lexer::TokenType::IDENTIFIER)) {
+        throw std::runtime_error("Expected struct name");
+    }
+    std::string name = currentToken.value;
+    getNextToken();
+    
+    // 解析结构体体
+    expectSeparator("{");
+    
+    std::vector<std::shared_ptr<StructMemberNode>> members;
+    std::vector<std::shared_ptr<MethodDefinitionNode>> methods;
+    
+    // 解析成员和方法直到遇到}
+    while (!matchSeparator("}")) {
+        DEBUG_LOG("parseStructDeclaration: in while loop, currentToken = '" << currentToken.value 
+                  << "', type = " << (int)currentToken.type);
+        
+        // 检查是否是方法定义（以函数关键字开头）
+        if (matchKeyword("函数")) {
+            DEBUG_LOG("parseStructDeclaration: found method definition");
+            // 解析方法定义
+            getNextToken(); // 消耗"函数"
+
+            // 解析返回类型
+            std::string returnType = "空";
+            if (matchKeyword("整数") || matchKeyword("小数") || matchKeyword("字符串") || matchKeyword("布尔") || matchKeyword("空")) {
+                returnType = currentToken.value;
+                DEBUG_LOG("parseStructDeclaration: returnType = " << returnType);
+                getNextToken();
+            }
+
+            // 解析方法名
+            DEBUG_LOG("parseStructDeclaration: before checking method name, currentToken = '" 
+                      << currentToken.value << "', type = " << (int)currentToken.type);
+            
+            if (!match(Lexer::TokenType::IDENTIFIER)) {
+                DEBUG_LOG("parseStructDeclaration: ERROR - Expected method name, got '" 
+                          << currentToken.value << "', type = " << (int)currentToken.type);
+                throw std::runtime_error("Expected method name");
+            }
+            std::string methodName = currentToken.value;
+            DEBUG_LOG("parseStructDeclaration: methodName = " << methodName);
+            getNextToken();
+            
+            // 解析参数列表
+            DEBUG_LOG("parseStructDeclaration: before expectSeparator('('), currentToken = '" 
+                      << currentToken.value << "', type = " << (int)currentToken.type);
+            expectSeparator("(");
+            std::vector<std::shared_ptr<FunctionParameterNode>> parameters;
+
+            // 检查是否有参数
+            if (!matchSeparator(")")) {
+                // 解析第一个参数
+                while (true) {
+                    // 解析参数类型
+                    if (!matchKeyword("整数") && !matchKeyword("小数") && !matchKeyword("字符串") && !matchKeyword("布尔")) {
+                        throw std::runtime_error("Expected parameter type");
+                    }
+                    std::string paramType = currentToken.value;
+                    getNextToken();
+
+                    // 解析参数名
+                    if (!match(Lexer::TokenType::IDENTIFIER)) {
+                        throw std::runtime_error("Expected parameter name");
+                    }
+                    std::string paramName = currentToken.value;
+                    getNextToken();
+
+                    // 创建参数节点
+                    parameters.push_back(std::make_shared<FunctionParameterNode>(paramType, paramName, currentToken.line, currentToken.column));
+
+                    // 检查是否有更多参数
+                    if (matchSeparator(",")) {
+                        getNextToken();
+                        continue;
+                    } else {
+                        break;
+                    }
+                }
+            }
+            DEBUG_LOG("parseStructDeclaration: before expectSeparator(')'), currentToken = '" 
+                      << currentToken.value << "', type = " << (int)currentToken.type);
+            expectSeparator(")");
+
+            // 解析方法体
+            DEBUG_LOG("parseStructDeclaration: before expectSeparator('{'), currentToken = '" 
+                      << currentToken.value << "', type = " << (int)currentToken.type);
+            expectSeparator("{");
+            auto body = parseStatementBlock();
+            DEBUG_LOG("parseStructDeclaration: after parseStatementBlock, currentToken = '" 
+                      << currentToken.value << "', type = " << (int)currentToken.type);
+            expectSeparator("}");
+
+            // 创建方法定义节点
+            DEBUG_LOG("parseStructDeclaration: creating method definition for " << methodName);
+            methods.push_back(std::make_shared<MethodDefinitionNode>(returnType, methodName, parameters, body, line, column));
+        } else {
+            // 解析成员声明
+            // 解析成员类型 - 可以是内置类型关键字或用户定义的结构体类型（标识符）
+            std::string memberType;
+            
+            // 检查是否是内置类型关键字
+            if (matchKeyword("整数") || matchKeyword("小数") || matchKeyword("字符串") || matchKeyword("布尔") || matchKeyword("数组")) {
+                memberType = currentToken.value;
+                getNextToken();
+            } 
+            // 检查是否是用户定义的结构体类型（标识符）
+            else if (match(Lexer::TokenType::IDENTIFIER)) {
+                memberType = currentToken.value;
+                getNextToken();
+            } else {
+                throw std::runtime_error("Expected member type (built-in type or user-defined struct type)");
+            }
+            
+            // 解析成员名
+            if (!match(Lexer::TokenType::IDENTIFIER)) {
+                throw std::runtime_error("Expected member name");
+            }
+            std::string memberName = currentToken.value;
+            getNextToken();
+            
+            std::shared_ptr<ASTNode> defaultValue = nullptr;
+            // 检查是否有默认值
+            if (matchOperator("=")) {
+                getNextToken();
+                defaultValue = parseExpression();
+            }
+            
+            expectSeparator(";");
+            
+            // 创建成员节点
+            members.push_back(std::make_shared<StructMemberNode>(memberType, memberName, defaultValue, line, column));
+        }
+    }
+    
+    expectSeparator("}");
+    
+    return std::make_shared<StructDeclarationNode>(name, members, methods, line, column);
+}
+
+// 解析成员访问表达式
+std::shared_ptr<ASTNode> Parser::parseMemberAccess() {
+    // 这个方法应该从parsePrimaryExpression中调用
+    // 我们已经知道当前令牌是"."，并且已经有一个对象表达式
+    
+    // 保存"."的位置
+    int line = currentToken.line;
+    int column = currentToken.column;
+    
+    expectSeparator("."); // 消耗"."
+    
+    // 解析成员名
+    if (!match(Lexer::TokenType::IDENTIFIER)) {
+        throw std::runtime_error("Expected member name after '.'");
+    }
+    std::string memberName = currentToken.value;
+    getNextToken();
+    
+    // 返回一个占位符节点，实际的对象表达式将在调用者中设置
+    // 注意：这里我们返回一个MemberAccessNode，但对象表达式是nullptr
+    // 调用者需要设置正确的对象表达式
+    return std::make_shared<MemberAccessNode>(nullptr, memberName, line, column);
+}
+
+// 解析方法调用表达式
+std::shared_ptr<ASTNode> Parser::parseMethodCall(std::shared_ptr<ASTNode> object, const std::string& methodName) {
+    // 保存方法名的位置（注意：这里使用当前令牌的位置，因为左括号紧跟在方法名后面）
+    int line = currentToken.line;
+    int column = currentToken.column;
+    
+    // 我们已经知道当前令牌是左括号
+    expectSeparator("(");
+    
+    std::vector<std::shared_ptr<ASTNode>> arguments;
+    
+    // 检查是否有参数
+    if (!matchSeparator(")")) {
+        // 解析第一个参数
+        while (true) {
+            arguments.push_back(parseExpression());
+            
+            // 检查是否有更多参数
+            if (matchSeparator(",")) {
+                getNextToken();
+                continue;
+            } else {
+                break;
+            }
+        }
+    }
+    
+    expectSeparator(")");
+    
+    return std::make_shared<MethodCallNode>(object, methodName, arguments, line, column);
+}
+
+// 解析结构体类型变量声明
+std::shared_ptr<ASTNode> Parser::parseStructVariableDeclaration() {
+    // 保存类型名（结构体名）的位置
+    int line = currentToken.line;
+    int column = currentToken.column;
+    
+    // 当前令牌应该是结构体类型名（如"点"）
+    std::string type = currentToken.value;
+    getNextToken(); // 消耗类型名
+    
+    // 解析变量名
+    if (!match(Lexer::TokenType::IDENTIFIER)) {
+        throw std::runtime_error("Expected variable name after struct type");
+    }
+    std::string name = currentToken.value;
+    getNextToken(); // 消耗变量名
+    
+    std::shared_ptr<ASTNode> value = nullptr;
+    // 检查是否有初始值
+    if (matchOperator("=")) {
+        getNextToken(); // 消耗"="
+        value = parseExpression();
+    }
+    
+    expectSeparator(";");
+    
+    // 创建变量声明节点
+    // 注意：对于结构体类型，我们使用相同的VariableDeclarationNode
+    // 解释器需要知道如何处理结构体类型的变量
+    return std::make_shared<VariableDeclarationNode>(type, name, value, line, column);
+}
+
+// 解析成员赋值语句（如 obj.member = value）
+std::shared_ptr<ASTNode> Parser::parseMemberAssignment(std::shared_ptr<ASTNode> leftExpr) {
+    // 保存"="运算符的位置
+    int line = currentToken.line;
+    int column = currentToken.column;
+    
+    // 我们已经知道当前令牌是"="
+    expectOperator("=");
+    
+    // 解析右侧表达式
+    auto rightExpr = parseExpression();
+    
+    expectSeparator(";");
+    
+    // 创建成员赋值节点
+    // 注意：我们需要一个特殊的节点类型来处理成员赋值
+    // 这里我们暂时使用AssignmentNode，但需要修改它以支持成员访问作为左值
+    // 首先检查leftExpr是否是MemberAccessNode
+    if (auto memberAccess = std::dynamic_pointer_cast<MemberAccessNode>(leftExpr)) {
+        // 这是一个成员访问赋值
+        return std::make_shared<MemberAssignmentNode>(memberAccess->getObject(), memberAccess->getMemberName(), rightExpr, line, column);
+    } else {
+        // 对于其他情况，使用普通的AssignmentNode
+        // 但我们需要获取标识符名
+        if (auto identifier = std::dynamic_pointer_cast<IdentifierNode>(leftExpr)) {
+            return std::make_shared<AssignmentNode>(identifier->getName(), rightExpr, line, column);
+        } else {
+            // 如果既不是MemberAccessNode也不是IdentifierNode，抛出一个错误
+            throw std::runtime_error("Invalid left-hand side in assignment");
+        }
+    }
 }

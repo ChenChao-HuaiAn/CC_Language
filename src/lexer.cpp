@@ -45,7 +45,8 @@ Lexer::Lexer(const std::string& input) : source(input), position(0), line(1) {
         {"中断", "break"},
         {"继续", "continue"},
         {"主程序", "main"},
-        {"变量", "var"}  // 添加变量关键字用于类型推断
+        {"变量", "var"},  // 添加变量关键字用于类型推断
+        {"结构体", "struct"}  // 添加结构体关键字
     };
     
     if (!source.empty()) {
@@ -302,7 +303,8 @@ Lexer::Token Lexer::getNextToken() {
     // 判断是运算符还是分隔符
     if (opValue == ";" || opValue == "{" || opValue == "}" || 
         opValue == "(" || opValue == ")" || opValue == "[" || 
-        opValue == "]" || opValue == "," || opValue == ":") {
+        opValue == "]" || opValue == "," || opValue == ":" || 
+        opValue == ".") {
         return Token(TokenType::SEPARATOR, opValue, line, column);
     } else {
         return Token(TokenType::OPERATOR, opValue, line, column);

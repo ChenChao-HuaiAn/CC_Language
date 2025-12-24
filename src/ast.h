@@ -111,6 +111,7 @@ public:
 
     IdentifierNode(const std::string& n, int line = 0, int col = 0) : ASTNode(line, col), name(n) {}
 
+    std::string getName() const { return name; }
     void print(int indent) const override;
 };
 
@@ -222,6 +223,95 @@ public:
 
     ArrayLiteralNode(const std::vector<std::shared_ptr<ASTNode>>& elems, int line = 0, int col = 0)
         : ASTNode(line, col), elements(elems) {}
+
+    void print(int indent) const override;
+};
+
+// 结构体成员节点
+class StructMemberNode : public ASTNode {
+public:
+    std::string type;  // 成员类型
+    std::string name;  // 成员名
+    std::shared_ptr<ASTNode> defaultValue; // 默认值（可选）
+
+    StructMemberNode(const std::string& t, const std::string& n, std::shared_ptr<ASTNode> defaultValue = nullptr, int line = 0, int col = 0)
+        : ASTNode(line, col), type(t), name(n), defaultValue(defaultValue) {}
+
+    void print(int indent) const override;
+};
+
+// 方法定义节点
+class MethodDefinitionNode : public ASTNode {
+public:
+    std::string returnType;  // 返回类型
+    std::string name;        // 方法名
+    std::vector<std::shared_ptr<FunctionParameterNode>> parameters; // 参数列表
+    std::shared_ptr<ProgramNode> body; // 方法体
+
+    MethodDefinitionNode(const std::string& retType, const std::string& n, 
+                        const std::vector<std::shared_ptr<FunctionParameterNode>>& params,
+                        std::shared_ptr<ProgramNode> b, int line = 0, int col = 0)
+        : ASTNode(line, col), returnType(retType), name(n), parameters(params), body(b) {}
+
+    void print(int indent) const override;
+};
+
+// 结构体声明节点
+class StructDeclarationNode : public ASTNode {
+public:
+    std::string name;  // 结构体名
+    std::vector<std::shared_ptr<StructMemberNode>> members; // 成员列表
+    std::vector<std::shared_ptr<MethodDefinitionNode>> methods; // 方法列表
+
+    StructDeclarationNode(const std::string& n, 
+                         const std::vector<std::shared_ptr<StructMemberNode>>& mems,
+                         const std::vector<std::shared_ptr<MethodDefinitionNode>>& meths,
+                         int line = 0, int col = 0)
+        : ASTNode(line, col), name(n), members(mems), methods(meths) {}
+
+    void print(int indent) const override;
+};
+
+// 成员访问节点
+class MemberAccessNode : public ASTNode {
+public:
+    std::shared_ptr<ASTNode> object;  // 对象表达式
+    std::string memberName;           // 成员名
+
+    MemberAccessNode(std::shared_ptr<ASTNode> obj, const std::string& member, int line = 0, int col = 0)
+        : ASTNode(line, col), object(obj), memberName(member) {}
+
+    void setObject(std::shared_ptr<ASTNode> obj) { object = obj; }
+    std::shared_ptr<ASTNode> getObject() const { return object; }
+    std::string getMemberName() const { return memberName; }
+    
+    void print(int indent) const override;
+};
+
+// 方法调用节点
+class MethodCallNode : public ASTNode {
+public:
+    std::shared_ptr<ASTNode> object;  // 对象表达式
+    std::string methodName;           // 方法名
+    std::vector<std::shared_ptr<ASTNode>> arguments; // 参数列表
+
+    MethodCallNode(std::shared_ptr<ASTNode> obj, const std::string& method, 
+                  const std::vector<std::shared_ptr<ASTNode>>& args, int line = 0, int col = 0)
+        : ASTNode(line, col), object(obj), methodName(method), arguments(args) {}
+
+    void print(int indent) const override;
+};
+
+// 成员赋值节点
+class MemberAssignmentNode : public ASTNode {
+public:
+    std::shared_ptr<ASTNode> object;  // 对象表达式
+    std::string memberName;           // 成员名
+    std::shared_ptr<ASTNode> value;   // 赋值表达式
+
+    MemberAssignmentNode(std::shared_ptr<ASTNode> obj, const std::string& member, 
+                        std::shared_ptr<ASTNode> val, int line = 0, int col = 0)
+        : ASTNode(line, col), object(obj), memberName(member), value(val) {}
 
     void print(int indent) const override;
 };

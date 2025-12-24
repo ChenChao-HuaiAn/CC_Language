@@ -170,3 +170,77 @@ void ArrayLiteralNode::print(int indent) const {
         std::cout << std::endl;
     }
 }
+
+// 结构体成员节点打印
+void StructMemberNode::print(int indent) const {
+    std::cout << std::string(indent, ' ') << "StructMember [line:" << location.line << ", col:" << location.column << "]: " << type << " " << name;
+    if (defaultValue) {
+        std::cout << " = ";
+        defaultValue->print(0);
+    }
+    std::cout << std::endl;
+}
+
+// 方法定义节点打印
+void MethodDefinitionNode::print(int indent) const {
+    std::cout << std::string(indent, ' ') << "MethodDefinition [line:" << location.line << ", col:" << location.column << "]: " << returnType << " " << name << std::endl;
+    if (!parameters.empty()) {
+        std::cout << std::string(indent + 2, ' ') << "Parameters:" << std::endl;
+        for (const auto& param : parameters) {
+            param->print(indent + 4);
+        }
+    }
+    std::cout << std::string(indent + 2, ' ') << "Body:" << std::endl;
+    if (body) {
+        body->print(indent + 4);
+    }
+}
+
+// 结构体声明节点打印
+void StructDeclarationNode::print(int indent) const {
+    std::cout << std::string(indent, ' ') << "StructDeclaration [line:" << location.line << ", col:" << location.column << "]: " << name << std::endl;
+    if (!members.empty()) {
+        std::cout << std::string(indent + 2, ' ') << "Members:" << std::endl;
+        for (const auto& member : members) {
+            member->print(indent + 4);
+        }
+    }
+    if (!methods.empty()) {
+        std::cout << std::string(indent + 2, ' ') << "Methods:" << std::endl;
+        for (const auto& method : methods) {
+            method->print(indent + 4);
+        }
+    }
+}
+
+// 成员访问节点打印
+void MemberAccessNode::print(int indent) const {
+    std::cout << std::string(indent, ' ') << "MemberAccess [line:" << location.line << ", col:" << location.column << "]:" << std::endl;
+    std::cout << std::string(indent + 2, ' ') << "Object:" << std::endl;
+    object->print(indent + 4);
+    std::cout << std::string(indent + 2, ' ') << "Member: " << memberName << std::endl;
+}
+
+// 方法调用节点打印
+void MethodCallNode::print(int indent) const {
+    std::cout << std::string(indent, ' ') << "MethodCall [line:" << location.line << ", col:" << location.column << "]:" << std::endl;
+    std::cout << std::string(indent + 2, ' ') << "Object:" << std::endl;
+    object->print(indent + 4);
+    std::cout << std::string(indent + 2, ' ') << "Method: " << methodName << std::endl;
+    if (!arguments.empty()) {
+        std::cout << std::string(indent + 2, ' ') << "Arguments:" << std::endl;
+        for (const auto& arg : arguments) {
+            arg->print(indent + 4);
+        }
+    }
+}
+
+// 成员赋值节点打印
+void MemberAssignmentNode::print(int indent) const {
+    std::cout << std::string(indent, ' ') << "MemberAssignment [line:" << location.line << ", col:" << location.column << "]:" << std::endl;
+    std::cout << std::string(indent + 2, ' ') << "Object:" << std::endl;
+    object->print(indent + 4);
+    std::cout << std::string(indent + 2, ' ') << "Member: " << memberName << std::endl;
+    std::cout << std::string(indent + 2, ' ') << "Value:" << std::endl;
+    value->print(indent + 4);
+}
