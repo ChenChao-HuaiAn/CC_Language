@@ -19,33 +19,30 @@
 # 取消忽略 .git 目录
 !/.git/
 
-# 取消忽略README.md文件本身
-!/README.md
-
-# 取消忽略版本更新文档.md文件本身
-!/版本更新文档.md
-
-# 取消忽略完善和升级.md文件本身
-!/完善和升级.md
-
-
-
 # 取消忽略 tests/ 目录及其内容
 !/tests/
-
 # 确保 tests/ 文件夹里的所有文件不被忽略
 !/tests/**
 
 
-
 # 取消忽略tools/ 目录及其内容
 !/tools/
-
 # 确保 tools/ 文件夹里的所有文件不被忽略
 !/tools/**
 
 # 取消忽略 .vscode/ 目录及其内容
 !/.vscode/
-
 # 确保 .vscode/ 文件夹里的所有文件不被忽略
 !/.vscode/**
+
+# 取消忽略"README.md"文件本身
+!/README.md
+
+# 取消忽略"版本更新文档.md"文件本身
+!/版本更新文档.md
+
+# 取消忽略"完善和升级.md"文件本身
+!/完善和升级.md
+
+# 取消忽略"CC_Language语法规范.md"文件本身
+!/CC_Language语法规范.md
