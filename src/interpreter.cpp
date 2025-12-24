@@ -503,7 +503,100 @@ VariableValue Interpreter::evaluate(const std::shared_ptr<ASTNode>& node) {
             // 转换为布尔值
             bool leftBool = false;
             if (leftValue.isBool()) {
-                leftBool = left
+                leftBool = leftValue.getBool();
+            } else if (leftValue.isNumber()) {
+                leftBool = leftValue.getNumber() != 0;
+            } else {
+                throw TypeError("逻辑运算符的操作数必须是布尔或数值类型");
+            }
+            
+            // 短路求值
+            if (binOpNode->op == "与" || binOpNode->op == "且") {
+                // 逻辑与：如果左操作数为假，直接返回假
+                if (!leftBool) {
+                    return VariableValue(false);
+                }
+                // 左操作数为真，计算右操作数
+                VariableValue rightValue = evaluate(binOpNode->right);
+                bool rightBool = false;
+                if (rightValue.isBool()) {
+                    rightBool = rightValue.getBool();
+                } else if (rightValue.isNumber()) {
+                    rightBool = rightValue.getNumber() != 0;
+                } else {
+                    throw TypeError("逻辑运算符的操作数必须是布尔或数值类型");
+                }
+                return VariableValue(rightBool);
+            } else if (binOpNode->op == "或") {
+                // 逻辑或：如果左操作数为真，直接返回真
+                if (leftBool) {
+                    return VariableValue(true);
+                }
+                // 左操作数为假，计算右操作数
+                VariableValue rightValue = evaluate(binOpNode->right);
+                bool rightBool = false;
+                if (rightValue.isBool()) {
+                    rightBool = rightValue.getBool();
+                } else if (rightValue.isNumber()) {
+                    rightBool = rightValue.getNumber() != 0;
+                } else {
+                    throw TypeError("逻辑运算符的操作数必须是布尔或数值类型");
+                }
+                return VariableValue(rightBool);
+            }
+        }
+        
+        // 处理算术和比较运算符
+        VariableValue leftValue = evaluate(binOpNode->left);
+        VariableValue rightValue = evaluate(binOpNode->right);
+        
+        // 检查操作数类型
+        if (!leftValue.isNumber() || !rightValue.isNumber()) {
+            // 对于字符串连接操作
+            if (binOpNode->op == "+" && leftValue.isString() && rightValue.isString()) {
+                return VariableValue(leftValue.getString() + rightValue.getString());
+            }
+            // 对于其他操作，需要数值类型
+            throw TypeError("算术和比较运算符的操作数必须是数值类型");
+        }
+        
+        double leftNum = leftValue.getNumber();
+        double rightNum = rightValue.getNumber();
+        
+        // 根据运算符进行计算
+        if (binOpNode->op == "+") {
+            return VariableValue(leftNum + rightNum);
+        } else if (binOpNode->op == "-") {
+            return VariableValue(leftNum - rightNum);
+        } else if (binOpNode->op == "*") {
+            return VariableValue(leftNum * rightNum);
+        } else if (binOpNode->op == "/") {
+            if (rightNum == 0) {
+                throw RuntimeError("除以零错误");
+            }
+            return VariableValue(leftNum / rightNum);
+        } else if (binOpNode->op == "%") {
+            if (rightNum == 0) {
+                throw RuntimeError("取模运算中除数为零");
+            }
+            return VariableValue(fmod(leftNum, rightNum));
+        } else if (binOpNode->op == "==") {
+            return VariableValue(leftNum == rightNum);
+        } else if (binOpNode->op == "!=") {
+            return VariableValue(leftNum != rightNum);
+        } else if (binOpNode->op == "<") {
+            return VariableValue(leftNum < rightNum);
+        } else if (binOpNode->op == "<=") {
+            return VariableValue(leftNum <= rightNum);
+        } else if (binOpNode->op == ">") {
+            return VariableValue(leftNum > rightNum);
+        } else if (binOpNode->op == ">=") {
+            return VariableValue(leftNum >= rightNum);
+        } else {
+            throw RuntimeError("未知的运算符: " + binOpNode->op);
+        }
+    }
+}
 
 // 将表达式求值为数值（兼容性）
 double Interpreter::evaluateNumber(const std::shared_ptr<ASTNode>& node) {
@@ -571,23 +664,6 @@ void Interpreter::executeFunctionDeclaration(const std::shared_ptr<FunctionDecla
             executeFunctionCall(funcCallNode);
         }
 }
-
-// 自定义异常用于函数返回
-class ReturnException : public std::exception {
-private:
-    VariableValue returnValue;
-    
-public:
-    ReturnException(const VariableValue& value) : returnValue(value) {}
-    
-    const VariableValue& getReturnValue() const {
-        return returnValue;
-    }
-    
-    const char* what() const noexcept override {
-        return "Function return";
-    }
-};
 
 // 执行返回语句
 VariableValue Interpreter::executeReturn(const std::shared_ptr<ReturnNode>& node) {
