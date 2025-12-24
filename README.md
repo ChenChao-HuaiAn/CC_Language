@@ -33,46 +33,92 @@ CC_Language 是一个创新的中文编程语言，旨在为中文用户提供�
 
 ## 📦 快速开始
 
-### 环境要求
-- C++17 编译器（GCC 7+、Clang 5+、MSVC 2017+）
-- CMake 3.10+
+## 开发环境
+- 编译器：g++ (支持C++17)
+- 构建系统：自定义构建脚本
+- IDE：VSCode（已配置语言支持）
 - Python 3.6+（用于工具脚本）
 
-### 编译安装
+## 项目结构
 
-```bash
-# 克隆项目（GitHub仓库）
-git clone https://github.com/ChenChao-HuaiAn/CC_Language.git
-cd CC_Language
-
-# 或者使用GitCode仓库（国内访问更快）
-# git clone https://gitcode.com/ChenChao_GitCode/CC_Language.git
-# cd CC_Language
-
-# 创建构建目录
-mkdir build
-cd build
-
-# 配置和编译
-cmake ..
-make
-
-# 可选：启用调试模式
-cmake -DCC_DEBUG=ON ..
-make
+```
+CC_Language/
+├── README.md                 # 项目说明文档
+├── .gitignore               # Git忽略文件
+├── src/                     # 源代码目录
+│   ├── *.cpp               # C++源文件
+│   └── *.h                 # C++头文件
+├── bin/                     # 可执行文件目录
+│   ├── cc_language.exe     # 主解释器
+│   ├── cc_debugger.exe     # 调试器控制台
+│   └── cc_repl.exe         # 交互式REPL环境
+├── obj/                     # 编译对象文件目录
+│   └── *.o                 # 编译中间文件
+├── docs/                    # 文档目录
+│   ├── CC_Language语法规范.md
+│   ├── VSCode_CC_Language_Setup.md
+│   ├── 完善和升级.md
+│   ├── 标准库功能文档.md
+│   └── 版本更新文档.md
+├── scripts/                 # 构建脚本目录
+│   ├── build.ps1           # PowerShell构建脚本
+│   ├── build.sh            # Bash构建脚本
+│   └── compile.bat         # Windows批处理构建脚本
+├── tests/                   # 测试文件目录
+│   ├── test_framework.h
+│   └── test_runner.cpp
+├── tools/                   # 工具脚本目录
+│   ├── code_completer.py
+│   ├── README.md
+│   └── syntax_highlighter.py
+└── .vscode/                 # VSCode配置目录
+    ├── cc-completion.js
+    ├── cc-language-support-1.0.0.tgz
+    ├── cc-language.tmLanguage.json
+    ├── language-configuration.json
+    ├── package.json
+    └── settings.json
 ```
 
-### 运行示例
+## 构建说明
 
+### Windows (PowerShell)
+```powershell
+cd scripts
+.\build.ps1
+```
+
+### Windows (CMD)
+```cmd
+cd scripts
+compile.bat
+```
+
+### Linux/macOS (Bash)
 ```bash
-# 运行Hello World
-./CC_Language ../标准库示例.cc
+cd scripts
+chmod +x build.sh
+./build.sh
+```
 
-# 启动REPL交互环境
-./cc_repl
+## 使用说明
 
-# 使用调试器
-./cc_debugger ../标准库示例.cc
+### 运行解释器
+```bash
+cd bin
+./cc_language.exe [脚本文件.cc]
+```
+
+### 运行REPL环境
+```bash
+cd bin
+./cc_repl.exe
+```
+
+### 运行调试器
+```bash
+cd bin
+./cc_debugger.exe [脚本文件.cc]
 ```
 
 ## 📖 语言特性
