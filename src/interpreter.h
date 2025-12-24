@@ -16,6 +16,9 @@
 #include <vector>
 #include <variant>
 #include <functional>
+#include <cmath>
+#include <sstream>
+#include <iomanip>
 
 // 前向声明
 class VariableValue;
@@ -62,6 +65,7 @@ public:
     VariableValue() : type(UNDEFINED), value(0.0) {}
     VariableValue(double num) : type(NUMBER), value(num) {}
     VariableValue(const std::string& str) : type(STRING), value(str) {}
+    VariableValue(const char* str) : type(STRING), value(std::string(str)) {}  // 添加const char*构造函数
     VariableValue(bool b) : type(BOOL), value(b) {}
     VariableValue(const std::vector<VariableValue>& arr) : type(ARRAY), value(arr) {}
 
@@ -102,8 +106,8 @@ public:
 
     std::string tryGetString(const std::string& defaultValue = "") const {
         if (type == STRING) return std::get<std::string>(this->value);
-        if (type == NUMBER) return std::to_string(std::get<double>(this->value));
-        if (type == BOOL) return std::get<bool>(this->value) ? "真" : "假";
+        if (type == NUMBER) return toString(); // 使用修复后的toString方法
+        if (type == BOOL) return std::get<bool>(this->value) ? "true" : "false"; // 使用英文避免编码问题
         if (type == ARRAY) {
             auto arr = std::get<std::vector<VariableValue>>(this->value);
             std::string result = "[";
@@ -164,9 +168,35 @@ public:
     // 转换为字符串表示
     std::string toString() const {
         switch (type) {
-            case NUMBER: return std::to_string(std::get<double>(this->value));
+            case NUMBER: {
+                double num = std::get<double>(this->value);
+                // 检查是否是整数（没有小数部分）
+                if (std::abs(num - std::round(num)) < 1e-10) {
+                    // 是整数，输出不带小数点的格式
+                    return std::to_string(static_cast<long long>(std::round(num)));
+                } else {
+                    // 是小数，使用stringstream进行格式化
+                    std::stringstream ss;
+                    ss << std::fixed << std::setprecision(15) << num;
+                    std::string str = ss.str();
+                    
+                    // 移除末尾多余的0
+                    size_t dotPos = str.find('.');
+                    if (dotPos != std::string::npos) {
+                        // 移除末尾的0
+                        while (!str.empty() && str.back() == '0') {
+                            str.pop_back();
+                        }
+                        // 如果小数点后没有数字了，移除小数点
+                        if (!str.empty() && str.back() == '.') {
+                            str.pop_back();
+                        }
+                    }
+                    return str;
+                }
+            }
             case STRING: return std::get<std::string>(this->value);
-            case BOOL: return std::get<bool>(this->value) ? "真" : "假";
+            case BOOL: return std::get<bool>(this->value) ? "true" : "false"; // 使用英文避免编码问题
             case ARRAY: {
                 auto arr = std::get<std::vector<VariableValue>>(this->value);
                 std::string result = "[";
